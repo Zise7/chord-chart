@@ -309,6 +309,7 @@ body.sidebar-open .sb-backdrop{opacity:1;pointer-events:auto}
         <span class="rb-mini">칸 배경</span><span class="sw-row" id="rbSwBg"></span>
         <span class="rb-mini" style="margin-left:4px">글자</span><span class="sw-row" id="rbSwText"></span>
         <button id="rbClear" title="선택한 칸의 색을 모두 지우기">지우기</button>
+        <button id="btnLyricReset" title="지정한 가사의 좌우 위치를 모두 원래대로 초기화" style="display:none">↺ 위치 초기화</button>
       </div>
     </div>
 
@@ -360,7 +361,7 @@ body.sidebar-open .sb-backdrop{opacity:1;pointer-events:auto}
       </section>
 
       <div class="paper" id="sheetWrap"></div>
-      <div class="pv-hint">💡 악보의 <b>마디 · 코드 · 송폼 이름 · 제목</b>을 클릭하면 선택되고, 아래 팝오버나 위 리본의 <b>색상</b>으로 배경색·글자색을 칠할 수 있어요.<br><b>더블클릭</b>하거나 선택 후 바로 타이핑하면 악보 위에서 직접 고칠 수 있어요 — 다음 마디: <code>,</code> <code>\</code> <code>|</code> 또는 <kbd>Tab</kbd> · 다음 줄: <kbd>Enter</kbd> · 다음 송폼: <kbd>Shift</kbd>+<kbd>Enter</kbd> · 화살표: 위·아래 줄 / 이전·다음 마디<br>마디를 <b>드래그</b>하면 여러 칸을 한 번에 선택(Shift+클릭 범위 선택) · <b>Delete</b>는 칸은 두고 내용만 삭제 · <b>Ctrl+Z / Ctrl+Y</b> 되돌리기·다시 실행 · <b>Ctrl+C / Ctrl+X / Ctrl+V</b> 마디 복사·잘라내기·붙여넣기<br>리드시트 가사는 <b>좌우로 드래그</b>해 위치를 옮길 수 있어요(4px 이상) · <b>Alt+클릭/우클릭</b>으로 원래 위치로 · <b>페이지 나누기</b> 버튼이나 <code>---</code> 줄로 A4 페이지를 나눠요</div>
+      <div class="pv-hint">💡 악보의 <b>마디 · 코드 · 송폼 이름 · 제목</b>을 클릭하면 선택되고, 아래 팝오버나 위 리본의 <b>색상</b>으로 배경색·글자색을 칠할 수 있어요.<br><b>더블클릭</b>하거나 선택 후 바로 타이핑하면 악보 위에서 직접 고칠 수 있어요 — 다음 마디: <code>,</code> <code>\</code> <code>|</code> 또는 <kbd>Tab</kbd> · 다음 줄: <kbd>Enter</kbd> · 다음 송폼: <kbd>Shift</kbd>+<kbd>Enter</kbd> · 화살표: 위·아래 줄 / 이전·다음 마디<br>마디를 <b>드래그</b>하면 여러 칸을 한 번에 선택(Shift+클릭 범위 선택) · <b>Delete</b>는 칸은 두고 내용만 삭제 · <b>Ctrl+Z / Ctrl+Y</b> 되돌리기·다시 실행 · <b>Ctrl+C / Ctrl+X / Ctrl+V</b> 마디 복사·잘라내기·붙여넣기<br>리드시트 가사는 <b>드래그·클릭</b>으로 옮길 가사를 먼저 <b>지정</b>한 뒤, 지정된 가사만 <b>좌우로 드래그</b>해 옮겨요(2px 이상) · 빈 곳 클릭/<kbd>Esc</kbd>로 지정 해제 · <b>Alt+클릭/우클릭</b>으로 원래 위치로 · 가사가 없는 코드 줄 아래 빈 곳을 <b>더블클릭</b>하면 그 자리에 새 가사를 바로 쓸 수 있어요 · <b>페이지 나누기</b> 버튼이나 <code>---</code> 줄로 A4 페이지를 나눠요</div>
     </div>
   </div>
 </div>
@@ -1113,11 +1114,11 @@ function buildSheet(song){
 }
 
 /* ---------- 가사 4박 · 좌우 오프셋 공용 ---------- */
-var lyricPreview = null;   // { key, dx } — 드래그 중 실시간 미리보기
+var lyricPreview = null;   // { map:{ lyricKey: dx } } — 드래그 중 실시간 미리보기 (지정된 가사 전부)
 function lyricOffsetKey(si, ri, verse, bar){ return si + ':' + ri + ':' + verse + ':' + bar; }
 function lyricOffsetsOf(song){ return (song && song.lyricOffsets && typeof song.lyricOffsets === 'object') ? song.lyricOffsets : {}; }
 function lyricOffsetOf(song, key){
-  if (lyricPreview && lyricPreview.key === key) return lyricPreview.dx;
+  if (lyricPreview && lyricPreview.map && Object.prototype.hasOwnProperty.call(lyricPreview.map, key)) return lyricPreview.map[key];
   var v = lyricOffsetsOf(song)[key];
   return (typeof v === 'number' && isFinite(v)) ? v : 0;
 }
@@ -1385,8 +1386,15 @@ function buildLeadsheet(song, P, Z){
           }
           for (var k = 0; k < nLy; k++){
             var lt = lyricBarText(lyrics, k, bi, row.bars.length);
-            if (!lt) continue;
             var lyBase = staffY + 3 + lyS + k * lyStep;
+            if (!lt){
+              // 가사 줄의 빈 마디 칸 → 더블클릭으로 그 마디·박자 자리에 가사 인라인 입력
+              hits.push({ kind:'lyricBlank', key:key, bi:bi, verse:k, si:si, ri:ri, desc:descBase + ' · ' + (k + 1) + '절 가사 (빈 칸)',
+                x:bx + 1, y:lyBase - lyS * 0.95 - 2, w:barW - 2, h:lyS + 8, fontSize:lyS, weight:500, align:'left',
+                barX:bx + 5, barW:barW - 10, beatCount:4,
+                editRect:{ x:bx + 5, y:lyBase - lyS * 0.95 - 3, w:barW - 10, h:lyS + 9 } });
+              continue;
+            }
             var offKey = lyricOffsetKey(si, ri, k, bi);
             var off = lyricOffsetOf(song, offKey);
             var runs = lyricBeatRuns(lt, bx + 5 + off, barW - 10);
@@ -1405,6 +1413,13 @@ function buildLeadsheet(song, P, Z){
               x:hx, y:lyBase - lyS * 0.95 - 2, w:hw, h:lyS + 8, fontSize:lyS, weight:500, align:'left',
               barX:bx + 5 + off, barW:barW - 10, beatCount:runs.length,
               editRect:{ x:hx, y:lyBase - lyS * 0.95 - 3, w:hw + 4, h:lyS + 9 } });
+          }
+          if (!nLy){
+            // 가사가 아직 없는 코드 줄 바로 아래 빈 공간 → 더블클릭으로 그 마디·박자 자리에 새 가사 인라인 입력
+            hits.push({ kind:'lyricBlank', key:key, bi:bi, verse:0, si:si, ri:ri, desc:descBase + ' · 가사 (빈 줄)',
+              x:bx + 1, y:staffY + 1.5, w:barW - 2, h:Math.max(12, 6.5 + lineGap + 1), fontSize:lyS, weight:500, align:'left',
+              barX:bx + 5, barW:barW - 10, beatCount:4,
+              editRect:{ x:bx + 5, y:staffY + 2, w:barW - 10, h:Math.max(14, lyS + 6) } });
           }
         }
         var lineEnd = barsX + nBars * barW;
@@ -1463,6 +1478,24 @@ function buildLeadsheet(song, P, Z){
 /* ============================================================
    SVG 미리보기 렌더
    ============================================================ */
+// 선택 하이라이트 마크업 — 마디 다중 선택(multi) · 지정된 가사(lyricSel) · 단일 선택
+function selRectMarkup(item, attr){
+  var h = item && item.hit ? item.hit : item;
+  if (!h) return '';
+  var a = attr || '';
+  var out = '';
+  if (item && item.lyricSel){
+    var lx = h.x - 2, ly = h.y + 0.5, lw = Math.max(8, h.w + 4), lh = Math.max(8, h.h - 1);
+    out += '<rect' + a + ' x="' + round2(lx) + '" y="' + round2(ly) + '" width="' + round2(lw) + '" height="' + round2(lh) + '" fill="#3b82f6" fill-opacity="0.18" stroke="none" pointer-events="none"/>';
+    out += '<rect' + a + ' x="' + round2(lx) + '" y="' + round2(ly) + '" width="' + round2(lw) + '" height="' + round2(lh) + '" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-dasharray="6 3" rx="4" pointer-events="none"/>';
+    return out;
+  }
+  if (item && item.multi){
+    out += '<rect' + a + ' x="' + round2(h.x + 1) + '" y="' + round2(h.y + 1) + '" width="' + round2(Math.max(6, h.w - 2)) + '" height="' + round2(Math.max(6, h.h - 2)) + '" fill="#4f46e5" fill-opacity="0.07" stroke="none" pointer-events="none"/>';
+  }
+  out += '<rect' + a + ' x="' + round2(h.x + 1) + '" y="' + round2(h.y + 1) + '" width="' + round2(Math.max(6, h.w - 2)) + '" height="' + round2(Math.max(6, h.h - 2)) + '" fill="none" stroke="#4f46e5" stroke-width="2.6" stroke-dasharray="7 4" rx="3" pointer-events="none"/>';
+  return out;
+}
 function opsToSvg(model, sel){
   var W = model.W, H = model.H, s = '';
   s += '<svg id="sheetSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="악보 미리보기" style="user-select:none">';
@@ -1505,14 +1538,7 @@ function opsToSvg(model, sel){
     }
   });
   var hlList = !sel ? [] : (Array.isArray(sel) ? sel : [{ hit: sel, multi: false }]);
-  hlList.forEach(function(item){
-    var h = item && item.hit ? item.hit : item;
-    if (!h) return;
-    if (item && item.multi){
-      s += '<rect x="' + round2(h.x + 1) + '" y="' + round2(h.y + 1) + '" width="' + round2(Math.max(6, h.w - 2)) + '" height="' + round2(Math.max(6, h.h - 2)) + '" fill="#4f46e5" fill-opacity="0.07" stroke="none" pointer-events="none"/>';
-    }
-    s += '<rect x="' + round2(h.x + 1) + '" y="' + round2(h.y + 1) + '" width="' + round2(Math.max(6, h.w - 2)) + '" height="' + round2(Math.max(6, h.h - 2)) + '" fill="none" stroke="#4f46e5" stroke-width="2.6" stroke-dasharray="7 4" rx="3" pointer-events="none"/>';
-  });
+  hlList.forEach(function(item){ s += selRectMarkup(item, ''); });
   s += '</svg>';
   return s;
 }
@@ -1593,9 +1619,12 @@ var pageModels = [];       // [{W,H,ops,hits,pageIndex,pageCount}] — A4 페이
 var viewMode = false;      // 보기 모드 (읽기 전용)
 var sel = null;          // {kind, key, token?} — 현재 선택(색칠 대상)
 var selectedCells = [];  // 드래그·Shift 클릭으로 선택된 마디 key 목록 (문서 순서)
+var selectedLyrics = []; // 1단계 드래그·클릭으로 지정된 가사 key 목록 (lyricOffsetKey, 문서 순서)
+var lyricAnchorKey = null; // 가사 범위(Shift+클릭) 선택 기준 key
 var multiAnchor = null;  // 범위 선택 기준 마디 key
 var dragState = null;    // 시트에서 마디 드래그 중 상태
-var lyricDrag = null;    // 리드시트 가사 좌우 드래그 중 상태
+var lyricDrag = null;    // 2단계: 이미 지정된 가사들만 좌우 드래그 이동 중 상태
+var lyricSelectDrag = null; // 1단계: 가사 선택(지정) 드래그 중 상태
 var suppressSheetClick = false;
 var internalClip = null; // 마디 복사/잘라내기 내부 클립보드 (배열)
 var histStore = {};      // 곡 id 별 통합 Undo/Redo 스냅샷 스택
@@ -1933,8 +1962,10 @@ function refreshColorUi(){
   var hit = selHit();
   // 선택 표시 문구
   var info = $('#rbSelInfo');
-  if (selectedCells.length > 1) info.textContent = selectedCells.length + '마디 선택됨';
+  if (selectedLyrics.length) info.textContent = '가사 ' + selectedLyrics.length + '개 선택됨';
+  else if (selectedCells.length > 1) info.textContent = selectedCells.length + '마디 선택됨';
   else if (hit) info.textContent = hit.desc; else info.textContent = '마디를 클릭해 선택';
+  updateLyricSelUi();
   // 스와치 선택 상태
   function mark(containerSel, field){
     var v = hit ? colorValueOf(hit, field) : null;
@@ -2208,6 +2239,13 @@ function renderPreview(){
     var h = findHitBySel();
     if (!h) sel = null; else sel._hit = h;
   }
+  // 지정한 가사가 새 모델에도 존재하는지 정리
+  if (selectedLyrics.length){
+    var lyricKeySet = {};
+    pageModels.forEach(function(pm){ pm.hits.forEach(function(hh){ if (hh.kind === 'lyric') lyricKeySet[lyricOffsetKeyFromHit(hh)] = true; }); });
+    selectedLyrics = selectedLyrics.filter(function(k){ return !!lyricKeySet[k]; });
+    if (!selectedLyrics.length) lyricAnchorKey = null;
+  }
   window.__lastModel = { W: model.W, H: model.H, ops: model.ops.length, hits: model.hits.length, pages: pageModels.length, pageH: pageModels[0].H };
   var html = '';
   pageModels.forEach(function(pm, pi){
@@ -2227,6 +2265,13 @@ function renderPreview(){
 function currentHighlightList(pm){
   var m = pm || model;
   var hl = [];
+  // 1단계로 지정된 가사 — 파란 반투명 배경 + 점선 테두리
+  selectedLyrics.forEach(function(k){
+    for (var li = 0; li < m.hits.length; li++){
+      var lh = m.hits[li];
+      if (lh.kind === 'lyric' && lyricOffsetKeyFromHit(lh) === k){ hl.push({ hit: lh, lyricSel: true }); break; }
+    }
+  });
   if (selectedCells.length > 1){
     selectedCells.forEach(function(k){
       for (var i = 0; i < m.hits.length; i++){
@@ -2249,14 +2294,7 @@ function refreshSelectionHighlight(){
     Array.prototype.slice.call(svg.querySelectorAll('[data-sel-hl]')).forEach(function(el){ el.remove(); });
     var hl = currentHighlightList(pm); if (!hl.length) return;
     var out = '';
-    hl.forEach(function(item){
-      var h = item && item.hit ? item.hit : item;
-      if (!h) return;
-      if (item && item.multi){
-        out += '<rect data-sel-hl="1" x="' + round2(h.x + 1) + '" y="' + round2(h.y + 1) + '" width="' + round2(Math.max(6, h.w - 2)) + '" height="' + round2(Math.max(6, h.h - 2)) + '" fill="#4f46e5" fill-opacity="0.07" stroke="none" pointer-events="none"/>';
-      }
-      out += '<rect data-sel-hl="1" x="' + round2(h.x + 1) + '" y="' + round2(h.y + 1) + '" width="' + round2(Math.max(6, h.w - 2)) + '" height="' + round2(Math.max(6, h.h - 2)) + '" fill="none" stroke="#4f46e5" stroke-width="2.6" stroke-dasharray="7 4" rx="3" pointer-events="none"/>';
-    });
+    hl.forEach(function(item){ out += selRectMarkup(item, ' data-sel-hl="1"'); });
     if (out) svg.insertAdjacentHTML('beforeend', out);
   });
 }
@@ -2437,7 +2475,7 @@ function syncEditor(){
 function selectSong(id){
   if (!state.songs.some(function(s){ return s.id === id; })) return;
   if (inlineState) finishInlineEdit('commit');
-  state.currentId = id; sel = null; selectedCells = []; multiAnchor = null; closePop();
+  state.currentId = id; sel = null; selectedCells = []; multiAnchor = null; closePop(); resetLyricSelectionState();
   seedHistory(cur());
   syncEditor(); renderSongList(); renderPreview(); saveNow();
   if (window.innerWidth <= 760) setSidebar(false);
@@ -2838,7 +2876,7 @@ function newSong(){
   if (inlineState) finishInlineEdit('commit');
   var s = makeSong(uid(), 'table', '# 새 노래\n[Intro]\n' + BAR_TEMPLATE + '\n');
   var af = activeFolderObj(); if (af) s.folderId = af.id;
-  state.songs.push(s); state.currentId = s.id; sel = null; selectedCells = []; multiAnchor = null; closePop();
+  state.songs.push(s); state.currentId = s.id; sel = null; selectedCells = []; multiAnchor = null; closePop(); resetLyricSelectionState();
   seedHistory(s);
   syncEditor(); renderSongList(); renderPreview(); saveNow();
   if (window.innerWidth <= 760) setSidebar(false);
@@ -2855,7 +2893,7 @@ function deleteSong(){
       var ns = makeSong(uid(), 'table', '# 새 노래\n[Intro]\n' + BAR_TEMPLATE + '\n');
       state.songs.push(ns);
     }
-    state.currentId = state.songs[0].id; sel = null; selectedCells = []; multiAnchor = null; closePop();
+    state.currentId = state.songs[0].id; sel = null; selectedCells = []; multiAnchor = null; closePop(); resetLyricSelectionState();
     syncEditor(); renderSongList(); renderPreview(); saveNow();
     toast('곡을 삭제했어요');
   });
@@ -2908,7 +2946,7 @@ function importJsonFile(file){
         if (existing[s.id]) s.id = uid();
         existing[s.id] = true; state.songs.push(s);
       });
-      state.currentId = incoming[0].id; sel = null; selectedCells = []; multiAnchor = null; closePop();
+      state.currentId = incoming[0].id; sel = null; selectedCells = []; multiAnchor = null; closePop(); resetLyricSelectionState();
       syncEditor(); renderSongList(); renderPreview(); saveNow();
       if (window.innerWidth <= 760) setSidebar(false);
       toast('곡 ' + incoming.length + '개를 불러왔어요');
@@ -3041,6 +3079,11 @@ function findInlineHit(target){
         h = hits[i];
         if (h.kind === 'lyric' && h.key === target.key && h.verse === target.verse) return h;
       }
+      // 아직 가사가 없는 줄/빈 마디 칸의 플레이스홀더 히트
+      for (i = hits.length - 1; i >= 0; i--){
+        h = hits[i];
+        if (h.kind === 'lyricBlank' && h.key === target.key && (h.verse || 0) === (target.verse || 0)) return h;
+      }
     }
   }
   return null;
@@ -3091,6 +3134,79 @@ function resetLyricOffset(key){
   toast('가사 위치를 원래대로 되돌렸어요');
   return true;
 }
+
+/* ============================================================
+   가사 2단계 선택(지정) → 좌우 드래그 이동
+   1단계: 선택 안 된 가사 위에서 드래그·클릭·Shift+클릭 → selectedLyrics 지정 (가사는 안 움직임)
+   2단계: 이미 지정된 가사 위에서 좌우 드래그 → 지정된 가사들만 같은 dx 만큼 이동
+   ============================================================ */
+function lyricHitsInOrder(){
+  // 읽는 순서: 페이지 → 가사 줄(y) → 마디(x)
+  var lists = pageModels.length ? pageModels : (model ? [model] : []);
+  var out = [];
+  lists.forEach(function(pm, pi){
+    pm.hits.forEach(function(h){ if (h.kind === 'lyric') out.push({ h:h, pi:pi }); });
+  });
+  out.sort(function(a, b){
+    if (a.pi !== b.pi) return a.pi - b.pi;
+    var dy = Math.round(a.h.y * 10) - Math.round(b.h.y * 10);
+    if (dy !== 0) return dy;
+    return a.h.x - b.h.x;
+  });
+  return out.map(function(o){ return o.h; });
+}
+function lyricRangeKeys(a, b){
+  var keys = lyricHitsInOrder().map(lyricOffsetKeyFromHit);
+  var i = keys.indexOf(a), j = keys.indexOf(b);
+  if (i < 0 || j < 0) return b ? [b] : [];
+  if (i > j){ var t = i; i = j; j = t; }
+  return keys.slice(i, j + 1);
+}
+function lyricKeysInRect(x0, y0, x1, y1, pageIndex){
+  var lists = pageModels.length ? pageModels : (model ? [model] : []);
+  var pm = lists[pageIndex || 0] || lists[0];
+  if (!pm) return [];
+  var ax = Math.min(x0, x1), bx = Math.max(x0, x1), ay = Math.min(y0, y1), by = Math.max(y0, y1);
+  var out = [];
+  pm.hits.forEach(function(h){
+    if (h.kind !== 'lyric') return;
+    var cx = h.x + h.w / 2, cy = h.y + h.h / 2;
+    if (cx >= ax && cx <= bx && cy >= ay && cy <= by) out.push(lyricOffsetKeyFromHit(h));
+  });
+  return out;
+}
+function updateLyricSelUi(){
+  var btn = $('#btnLyricReset');
+  if (btn) btn.style.display = selectedLyrics.length ? '' : 'none';
+  window.__lyricSel = { count: selectedLyrics.length, keys: selectedLyrics.slice() };
+}
+function setSelectedLyrics(keys){
+  var next = [];
+  (keys || []).forEach(function(k){ if (k && next.indexOf(k) < 0) next.push(k); });
+  var changed = next.length !== selectedLyrics.length || next.some(function(k, i){ return selectedLyrics[i] !== k; });
+  selectedLyrics = next;
+  if (changed) refreshSelectionHighlight();
+  refreshColorUi();
+  return changed;
+}
+function clearSelectedLyrics(){
+  var had = selectedLyrics.length || lyricSelectDrag;
+  selectedLyrics = []; lyricAnchorKey = null; lyricSelectDrag = null;
+  if (had){ refreshSelectionHighlight(); refreshColorUi(); }
+}
+function resetSelectedLyricOffsets(){
+  var song = cur(); if (!song || !selectedLyrics.length) return false;
+  var offs = lyricOffsetsOf(song); var any = false;
+  selectedLyrics.forEach(function(k){ if (Object.prototype.hasOwnProperty.call(offs, k)){ delete song.lyricOffsets[k]; any = true; } });
+  if (!any){ toast('되돌릴 가사 위치가 없어요'); return false; }
+  song.updatedAt = Date.now();
+  renderPreview(); saveSoon(); historyCommit(null);
+  toast('선택한 가사 ' + selectedLyrics.length + '개의 위치를 초기화했어요');
+  return true;
+}
+function resetLyricSelectionState(){
+  selectedLyrics = []; lyricAnchorKey = null; lyricSelectDrag = null; lyricDrag = null; lyricPreview = null;
+}
 function setViewMode(on){
   viewMode = !!on;
   document.body.classList.toggle('view-mode', viewMode);
@@ -3098,6 +3214,7 @@ function setViewMode(on){
     if (inlineState) finishInlineEdit('commit');
     closePop();
     sel = null; selectedCells = []; multiAnchor = null; dragState = null; lyricDrag = null; lyricPreview = null;
+    resetLyricSelectionState();
     if (state && state.sidebarOpen) setSidebar(false, true);
     renderPreview();
   } else {
@@ -3292,12 +3409,14 @@ function finishInlineEdit(mode){
   var st = inlineState; if (!st) return null;
   var input = st.input;
   var song = cur();
-  if (mode !== 'cancel' && song && song.id === st.songId){
+  // 빈 가사 칸에서 아무것도 입력하지 않았으면 빈 > 줄을 만들지 않고 원문 그대로 유지
+  var noChange = st.target.kind === 'lyric' && !String(st.originalValue || '').trim() && !String(input.value || '').trim();
+  if (mode !== 'cancel' && song && song.id === st.songId && !noChange){
     if (st.target.kind !== 'section' || String(input.value).trim()){
       applyInlineAndRefresh(st.target, input.value, st.originalText);
     }
   }
-  if (mode === 'cancel' && song && song.id === st.songId){
+  if ((mode === 'cancel' || noChange) && song && song.id === st.songId){
     song.text = st.originalText; song.updatedAt = Date.now();
     $('#songText').value = song.text;
     var p = parseSongText(song.text);
@@ -3329,10 +3448,24 @@ function openInlineEdit(target, opts){
   sheetWrap.appendChild(input);
   inlineState = { target:target, hit:hit, songId:song.id, originalText:song.text, originalValue:val, input:input };
   positionInlineEdit();
-  window.__inline = { kind:target.kind, key:target.key, si:target.si, ri:target.ri, bi:target.bi, verse:target.verse };
+  window.__inline = { kind:target.kind, key:target.key, si:target.si, ri:target.ri, bi:target.bi, verse:target.verse, beat:(target.beat || 0) };
   if (opts.value != null) applyInlineAndRefresh(target, val, song.text);
   input.addEventListener('input', function(){
     if (!inlineState || inlineState.input !== input) return;
+    // 빈 가사 칸: 입력을 지워 빈 값으로 돌아가면 원문 그대로 복원 (빈 > 줄을 남기지 않음)
+    if (target.kind === 'lyric' && !String(inlineState.originalValue || '').trim() && !String(input.value || '').trim()){
+      var sg = cur();
+      if (sg && sg.id === inlineState.songId && sg.text !== inlineState.originalText){
+        sg.text = inlineState.originalText; sg.updatedAt = Date.now();
+        $('#songText').value = sg.text;
+        var pp = parseSongText(sg.text);
+        $('#songTitleInput').value = pp.title || '';
+        $('#tbSongTitle').textContent = pp.title || '제목 없음';
+        if (sg.editMode === 'lyric') renderLyricEditor();
+        renderSongList(); renderPreview(); saveSoon();
+      }
+      return;
+    }
     applyInlineAndRefresh(inlineState.target, input.value, inlineState.originalText);
   });
   input.addEventListener('blur', function(){
@@ -3356,6 +3489,7 @@ function openInlineEditForHit(hit, opts){
   else if (hit.kind === 'section'){ var si = parseInt(String(hit.key).replace('sec:', ''), 10); target = { kind:'section', key:hit.key, si:si }; }
   else if (hit.kind === 'cell' || hit.kind === 'token'){ var p = parseCellKey(hit.key); target = { kind:'code', key:hit.key, si:p.si, ri:p.ri, bi:p.bi }; }
   else if (hit.kind === 'lyric'){ var p2 = parseCellKey(hit.key); target = { kind:'lyric', key:hit.key, si:p2.si, ri:p2.ri, bi:hit.bar != null ? hit.bar : p2.bi, verse:hit.verse, beat:hitBeatIndexAt(hit, opts.modelX) }; }
+  else if (hit.kind === 'lyricBlank'){ var p3 = parseCellKey(hit.key); target = { kind:'lyric', key:hit.key, si:p3.si, ri:p3.ri, bi:hit.bar != null ? hit.bar : p3.bi, verse:hit.verse || 0, beat:hitBeatIndexAt(hit, opts.modelX) }; }
   if (!target) return false;
   return openInlineEdit(target, opts);
 }
@@ -3603,6 +3737,7 @@ function bindEvents(){
   ['#btnExportJson', '#sbExportJson'].forEach(function(id){ $(id).addEventListener('click', exportJson); });
   ['#btnImportJson', '#sbImportJson'].forEach(function(id){ $(id).addEventListener('click', function(){ $('#importFile').click(); }); });
   $('#btnUndo').addEventListener('click', function(){ undo(); });
+  $('#btnLyricReset').addEventListener('click', function(){ resetSelectedLyricOffsets(); });
   $('#btnRedo').addEventListener('click', function(){ redo(); });
   ['#btnViewMode', '#btnViewModeR'].forEach(function(id){ var b = $(id); if (b) b.addEventListener('click', function(){ setViewMode(true); }); });
   $('#btnViewBack').addEventListener('click', function(){ setViewMode(false); });
@@ -3796,11 +3931,43 @@ function bindEvents(){
         resetLyricOffset(lk);
         return;
       }
-      if (e.shiftKey || e.ctrlKey || e.metaKey) return;
       var lsong = cur();
-      lyricDrag = { hit:hit, key:lk, songId:lsong.id, startClientX:e.clientX, startOff:lyricOffsetOf(lsong, lk), dx:0, moved:false, scale:currentSheetScale() || 1 };
+      if (e.shiftKey && !e.ctrlKey && !e.metaKey){
+        // Shift+클릭: 기준 가사~클릭 가사 범위 지정 (1단계)
+        var baseKey = lyricAnchorKey || selectedLyrics[0] || null;
+        if (baseKey) setSelectedLyrics(lyricRangeKeys(baseKey, lk));
+        else { lyricAnchorKey = lk; setSelectedLyrics([lk]); }
+        suppressSheetClick = true; setTimeout(function(){ suppressSheetClick = false; }, 80);
+        return;
+      }
+      if (e.ctrlKey || e.metaKey){
+        // Ctrl/Cmd+클릭: 지정된 가사에 개별 추가/제외
+        var nk = selectedLyrics.slice();
+        var at = nk.indexOf(lk);
+        if (at >= 0) nk.splice(at, 1); else nk.push(lk);
+        lyricAnchorKey = lk;
+        setSelectedLyrics(nk);
+        suppressSheetClick = true; setTimeout(function(){ suppressSheetClick = false; }, 80);
+        return;
+      }
+      if (selectedLyrics.indexOf(lk) >= 0){
+        // 2단계: 이미 지정된 가사 위에서 드래그 → 지정된 가사들만 좌우 이동
+        var offs = lyricOffsetsOf(lsong);
+        var startOffs = {};
+        selectedLyrics.forEach(function(k){ var v = offs[k]; startOffs[k] = (typeof v === 'number' && isFinite(v)) ? v : 0; });
+        lyricDrag = { songId: lsong.id, startClientX: e.clientX, startOffs: startOffs, keys: selectedLyrics.slice(), dx: 0, moved: false, scale: currentSheetScale() || 1 };
+        lyricSelectDrag = null;
+        return;
+      }
+      // 1단계: 선택 안 된 가사 위에서 누르고 드래그(또는 클릭) → 가사는 1px도 움직이지 않고 선택(지정)만
+      lyricDrag = null;
+      lyricAnchorKey = lk;
+      lyricSelectDrag = { anchorKey: lk, songId: lsong.id, startX: p.x, startY: p.y, startClientX: e.clientX, startClientY: e.clientY, page: p.page, moved: false };
+      closePop();
+      setSelectedLyrics([lk]);
       return;
     }
+    if (selectedLyrics.length) clearSelectedLyrics();
     if (hit.kind !== 'cell' && hit.kind !== 'token') return;
     if (e.shiftKey && multiAnchor && cellKeysInOrder().indexOf(multiAnchor) >= 0){
       var rg = rangeCells(multiAnchor, hit.key);
@@ -3830,17 +3997,43 @@ function bindEvents(){
     renderPreview();
   });
   window.addEventListener('pointermove', function(e){
+    if (lyricSelectDrag){
+      // 1단계: 드래그로 가사 선택(지정) — 가사는 움직이지 않음
+      var sd = lyricSelectDrag;
+      var sgsong = cur();
+      if (!sgsong || sgsong.id !== sd.songId){ lyricSelectDrag = null; return; }
+      if (!sd.moved){
+        if (Math.abs(e.clientX - sd.startClientX) < 2 && Math.abs(e.clientY - sd.startClientY) < 2) return;
+        sd.moved = true;
+      }
+      var sp = svgPointOf(e);
+      if (sp && sp.page === sd.page){
+        var curHit = hitAt(sp.x, sp.y, sp.pm);
+        var keys = null;
+        if (curHit && curHit.kind === 'lyric'){
+          keys = lyricRangeKeys(sd.anchorKey, lyricOffsetKeyFromHit(curHit));
+        } else {
+          keys = lyricKeysInRect(sd.startX, sd.startY, sp.x, sp.y, sd.page);
+          if (keys.indexOf(sd.anchorKey) < 0) keys.unshift(sd.anchorKey);
+        }
+        if (keys && keys.length) setSelectedLyrics(keys);
+      }
+      if (sheetWrap) sheetWrap.style.cursor = 'pointer';
+      return;
+    }
     if (!lyricDrag) return;
     var lsong = cur();
-    if (!lsong || lsong.id !== lyricDrag.songId){ lyricDrag = null; lyricPreview = null; return; }
+    if (!lsong || lsong.id !== lyricDrag.songId){ lyricDrag = null; lyricPreview = null; renderPreview(); return; }
     var cdx = e.clientX - lyricDrag.startClientX;
     if (!lyricDrag.moved){
-      if (Math.abs(cdx) < 4) return;
+      if (Math.abs(cdx) < 2) return;
       lyricDrag.moved = true;
       closePop();
     }
     lyricDrag.dx = Math.round(cdx / (lyricDrag.scale || 1));
-    lyricPreview = { key: lyricDrag.key, dx: Math.round(lyricDrag.startOff + lyricDrag.dx) };
+    var pmap = {};
+    lyricDrag.keys.forEach(function(k){ pmap[k] = Math.round(lyricDrag.startOffs[k] + lyricDrag.dx); });
+    lyricPreview = { map: pmap };
     renderPreview();
   });
   window.addEventListener('pointerup', function(e){
@@ -3856,22 +4049,35 @@ function bindEvents(){
     }
   });
   window.addEventListener('pointerup', function(e){
+    if (!lyricSelectDrag) return;
+    var sd = lyricSelectDrag; lyricSelectDrag = null;
+    suppressSheetClick = true;
+    setTimeout(function(){ suppressSheetClick = false; }, 80);
+    if (sd.moved){
+      toast('가사 ' + selectedLyrics.length + '개 선택됨 — 지정된 가사를 좌우로 드래그해 옮기세요');
+    }
+    window.__lyricSelectDrag = { count: selectedLyrics.length, keys: selectedLyrics.slice(), moved: sd.moved };
+  });
+  window.addEventListener('pointerup', function(e){
     if (!lyricDrag) return;
     var ld = lyricDrag; lyricDrag = null; lyricPreview = null;
-    if (!ld.moved) return;   // 임계값 미만: 일반 클릭/더블클릭 흐름 유지
+    if (!ld.moved){ return; }   // 임계값 미만: 일반 클릭 흐름 유지 (더블클릭 이벤트 보존)
     var lsong = cur();
     if (!lsong || lsong.id !== ld.songId){ renderPreview(); return; }
-    var newOff = Math.round(ld.startOff + ld.dx);
     if (!lsong.lyricOffsets || typeof lsong.lyricOffsets !== 'object') lsong.lyricOffsets = {};
-    if (Math.abs(newOff) < 0.5) delete lsong.lyricOffsets[ld.key];
-    else lsong.lyricOffsets[ld.key] = newOff;
+    var items = [];
+    ld.keys.forEach(function(k){
+      var newOff = Math.round(ld.startOffs[k] + ld.dx);
+      if (Math.abs(newOff) < 0.5) delete lsong.lyricOffsets[k];
+      else lsong.lyricOffsets[k] = newOff;
+      items.push({ key:k, dx:newOff });
+    });
     lsong.updatedAt = Date.now();
     suppressSheetClick = true;
     setTimeout(function(){ suppressSheetClick = false; }, 80);
     renderPreview(); saveSoon(); historyCommit(null);
-    if (newOff) toast('가사 위치를 ' + (newOff > 0 ? '+' : '') + newOff + 'px 옮겼어요');
-    else toast('가사 위치를 원래대로 되돌렸어요');
-    window.__lastLyricDrag = { key: ld.key, dx: newOff };
+    if (ld.dx) toast('선택한 가사 ' + ld.keys.length + '개를 ' + (ld.dx > 0 ? '+' : '') + ld.dx + 'px 옮겼어요');
+    window.__lastLyricDrag = { keys: ld.keys.slice(), dx: ld.dx, items: items };
   });
   sheetWrap.addEventListener('click', function(e){
     if (viewMode) return;
@@ -3879,9 +4085,20 @@ function bindEvents(){
     if (e.target && e.target.id === 'inlineEdit') return;
     var p = svgPointOf(e); if (!p) return;
     var hit = hitAt(p.x, p.y, p.pm);
-    if (hit && hit.kind === 'lyric'){ openInlineEditForHit(hit, { caret:'all', modelX:p.x }); return; }
+    if (hit && hit.kind === 'lyric'){
+      // 1단계: 클릭으로 가사 지정 (인라인 편집은 더블클릭)
+      var lk2 = lyricOffsetKeyFromHit(hit);
+      if (selectedLyrics.indexOf(lk2) < 0){ lyricAnchorKey = lk2; setSelectedLyrics([lk2]); }
+      return;
+    }
+    if (hit && hit.kind === 'lyricBlank'){
+      // 빈 가사 칸 클릭은 더블클릭(가사 입력)을 가리지 않도록 DOM을 다시 그리지 않음
+      if (selectedCells.length || selectedLyrics.length || sel){ sel = null; selectedCells = []; multiAnchor = null; clearSelectedLyrics(); refreshSelectionHighlight(); refreshColorUi(); }
+      closePop();
+      return;
+    }
     if (hit){ openPop(hit, e.clientX, e.clientY); }
-    else { sel = null; selectedCells = []; multiAnchor = null; closePop(); renderPreview(); }
+    else { sel = null; selectedCells = []; multiAnchor = null; clearSelectedLyrics(); closePop(); renderPreview(); }
   });
   sheetWrap.addEventListener('dblclick', function(e){
     if (viewMode) return;
@@ -3889,8 +4106,9 @@ function bindEvents(){
     var p = svgPointOf(e); if (!p) return;
     var hit = hitAt(p.x, p.y, p.pm);
     if (!hit) return;
-    if (hit.kind === 'title' || hit.kind === 'section' || hit.kind === 'cell' || hit.kind === 'token' || hit.kind === 'lyric'){
+    if (hit.kind === 'title' || hit.kind === 'section' || hit.kind === 'cell' || hit.kind === 'token' || hit.kind === 'lyric' || hit.kind === 'lyricBlank'){
       e.preventDefault();
+      if (hit.kind === 'lyric' || hit.kind === 'lyricBlank') clearSelectedLyrics();
       openInlineEditForHit(hit, { caret:'all', modelX:p.x });
     }
   });
@@ -3905,10 +4123,18 @@ function bindEvents(){
   });
   sheetWrap.addEventListener('mousemove', function(e){
     if (viewMode){ sheetWrap.style.cursor = 'default'; return; }
-    if (dragState) return;
+    if (dragState || lyricSelectDrag) return;
+    if (lyricDrag){ sheetWrap.style.cursor = 'ew-resize'; return; }
     var p = svgPointOf(e); if (!p) return;
     var h = hitAt(p.x, p.y, p.pm);
-    sheetWrap.style.cursor = h ? (h.kind === 'lyric' ? 'ew-resize' : 'pointer') : 'default';
+    var cur2 = 'default';
+    if (h){
+      if (h.kind === 'lyric'){
+        // 지정된 가사만 좌우 이동 가능(ew-resize) — 나머지는 클릭으로 지정(pointer)
+        cur2 = selectedLyrics.indexOf(lyricOffsetKeyFromHit(h)) >= 0 ? 'ew-resize' : 'pointer';
+      } else cur2 = 'pointer';
+    }
+    sheetWrap.style.cursor = cur2;
   });
 
   // 팝오버
@@ -3950,6 +4176,7 @@ function bindEvents(){
       if ($('#confirmWrap').classList.contains('open')) { closeConfirm(false); return; }
       if ($('#promptWrap').classList.contains('open')) { closePrompt(null); return; }
       if (popOpen) closePop();
+      else if (selectedLyrics.length || lyricSelectDrag) clearSelectedLyrics();
       else if (selectedCells.length) { selectedCells = []; multiAnchor = null; sel = null; renderPreview(); }
       else if (state.sidebarOpen) setSidebar(false);
       return;
@@ -4057,7 +4284,7 @@ window.ChordChart = {
       for (var i = hits.length - 1; i >= 0; i--){
         var h = hits[i];
         if (h.kind !== kind || h.key !== key) continue;
-        if (kind === 'lyric'){ if (token == null || h.verse === token) return h; }
+        if (kind === 'lyric' || kind === 'lyricBlank'){ if (token == null || h.verse === token) return h; }
         else if (token == null || h.token === token) return h;
       }
     }
@@ -4093,6 +4320,9 @@ window.ChordChart = {
   tokenizeChordDisplay: tokenizeChordDisplay,
   measureChordWidth: measureChordWidth,
   getSelectedCells: function(){ return selectedCells.slice(); },
+  getSelectedLyrics: function(){ return selectedLyrics.slice(); },
+  refreshSelectionHighlight: refreshSelectionHighlight,
+  resetSelectedLyricOffsets: resetSelectedLyricOffsets,
   getInline: function(){ return window.__inline ? clone(window.__inline) : null; },
   getClipboard: function(){ return internalClip ? clone(internalClip) : null; },
   undo: undo,
