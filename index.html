@@ -123,7 +123,8 @@ input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(
 .page-num{position:absolute;right:10px;bottom:8px;font-size:11px;font-weight:700;color:#94a3b8;background:#f8fafc;border:1px solid #e2e8f0;border-radius:999px;padding:2px 8px;pointer-events:none;letter-spacing:.02em}
 
 /* ===== 보기 모드 (악보만 크게 · 읽기 전용) ===== */
-.view-bar{position:fixed;top:12px;right:14px;z-index:80;display:none;align-items:center;gap:6px;padding:5px;background:rgba(255,255,255,.72);border:1px solid rgba(203,213,225,.8);border-radius:12px;box-shadow:0 4px 16px rgba(15,23,42,.12);backdrop-filter:blur(6px);opacity:.42;transition:opacity .18s}
+/* 플로팅 바는 화면 맨 아래 가운데 — 악보와 겹쳐도 됨 */
+.view-bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:80;display:none;align-items:center;justify-content:center;flex-wrap:wrap;row-gap:4px;gap:6px;max-width:calc(100vw - 16px);padding:5px 8px;background:rgba(255,255,255,.84);border:1px solid rgba(203,213,225,.9);border-radius:12px;box-shadow:0 4px 16px rgba(15,23,42,.16);backdrop-filter:blur(6px);opacity:.6;transition:opacity .18s}
 .view-bar:hover,.view-bar:focus-within{opacity:1}
 .view-bar button{font-size:12px;padding:6px 10px;border-radius:8px}
 .view-bar .view-page-nav{display:none;align-items:center;gap:4px;padding:0 2px}
@@ -131,19 +132,26 @@ input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(
 .view-page-nav button{padding:5px 8px;min-width:26px;font-size:14px;line-height:1;font-weight:800}
 .view-page-nav button:disabled{opacity:.35;cursor:not-allowed}
 #viewPageLabel{font-size:12px;font-weight:800;color:#334155;min-width:38px;text-align:center;letter-spacing:.02em}
+.view-bar .view-zoom{display:inline-flex;align-items:center;gap:3px;padding:0 4px;border-left:1px solid #e2e8f0;border-right:1px solid #e2e8f0}
+.view-zoom button{padding:5px 8px;min-width:26px;font-weight:800;line-height:1;font-size:13px}
+.view-zoom #btnViewZoomReset{min-width:52px;font-size:12px;font-variant-numeric:tabular-nums;font-weight:800;color:#334155}
+.view-zoom #btnViewZoomReset.auto{color:#4338ca;background:#eef2ff;border-color:#c7d2fe}
 body.view-mode .view-bar{display:flex}
 body.view-mode .titlebar,body.view-mode .ribbon,body.view-mode #sidebar,body.view-mode #sbBackdrop,body.view-mode .editor-card,body.view-mode .pv-hint{display:none !important}
-/* 상단 띠(54px)는 플로팅 바 전용 — 흰 A4 종이가 플로팅 바에 절대 가리지 않도록 그 아래에서 시작한다 */
-body.view-mode .workspace{padding:54px 16px 16px}
+/* 상단 54px 전용 띠 제거 — 악보가 위쪽 공간을 그대로 쓴다 */
+body.view-mode .workspace{padding:10px 16px 12px}
 /* 보기 모드 + 여러 장: 현재 페이지 1장만 화면 중앙에 표시 (←/→·플로팅 바로 넘김) */
 body.view-mode.view-paged #sheetWrap .sheet-page{display:none}
 body.view-mode.view-paged #sheetWrap .sheet-page.view-current{display:block}
-body.view-mode #sheetWrap{width:min(1120px,100%);gap:26px}
-/* 보기 모드: 첫 페이지 A4 한 장 전체가 현재 뷰포트 안에 스크롤 없이 다 들어오도록 JS가 --vm-page-w(폭)를 계산해 넣는다. 여러 장은 같은 폭으로 아래로 이어짐 */
-body.view-mode .paper{border:1px solid #e2e6ec;box-shadow:0 12px 40px rgba(16,24,40,.16);width:var(--vm-page-w, 100%);max-width:100%}
+/* 확대(수동 줌) 시 종이가 뷰포트보다 넓어져도 좌우 스크롤로 전체를 볼 수 있게 auto 마진 중앙 정렬 */
+body.view-mode .doc-area{align-items:flex-start}
+body.view-mode #sheetWrap{width:max-content;max-width:none;margin:0 auto;gap:26px}
+body.view-mode #sheetWrap .pages-inner{width:auto;align-items:center}
+/* 보기 모드: JS가 --vm-page-w(폭)를 계산해 넣는다 (자동 맞춤 × 줌 배율) */
+body.view-mode .paper{border:1px solid #e2e6ec;box-shadow:0 12px 40px rgba(16,24,40,.16);width:var(--vm-page-w, 100%);max-width:none}
 body.view-mode .paper svg{user-select:none}
-/* 보기 모드에서는 1장짜리 곡도 실제 A4 세로 비율(210:297)의 흰 종이로 표시 — 내용은 위쪽 정렬, 아래는 깔끔한 A4 여백 */
-body.view-mode .sheet-page:only-child{aspect-ratio:210 / 297}
+/* 1장짜리 곡: 내용이 A4를 다 안 채우면 실제 내용(+하단 여백) 비율로 꽉 차게, A4를 채웠으면 A4 비율(210:297) */
+body.view-mode .sheet-page:only-child{aspect-ratio:var(--vm-single-ar, 210 / 297)}
 .pv-hint{font-size:12px;color:#667085;text-align:center;max-width:760px;line-height:1.5}
 
 /* sidebar */
@@ -385,7 +393,7 @@ body.sidebar-open .sb-backdrop{opacity:1;pointer-events:auto}
       </section>
 
       <div class="paper" id="sheetWrap"></div>
-      <div class="pv-hint">💡 악보의 <b>마디 · 코드 · 송폼 이름 · 제목</b>을 클릭하면 선택되고, 아래 팝오버나 위 리본의 <b>색상</b>으로 배경색·글자색을 칠할 수 있어요.<br><b>더블클릭</b>하거나 선택 후 바로 타이핑하면 악보 위에서 직접 고칠 수 있어요 — 다음 마디: <code>,</code> <code>\</code> <code>|</code> 또는 <kbd>Tab</kbd> · 다음 줄: <kbd>Enter</kbd> · 다음 송폼: <kbd>Shift</kbd>+<kbd>Enter</kbd> · 화살표: 제목·카포·송폼·마디를 위·아래로 / 이전·다음 마디(줄의 마지막 마디에서 →는 송폼의 마지막 줄일 때만 새 줄)<br>마디를 <b>드래그</b>하면 여러 칸을 한 번에 선택(Shift+클릭 범위 선택 · <b>Ctrl+클릭</b>으로 떨어진 마디 개별 추가·해제) · <b>Delete</b>는 칸은 두고 내용만 삭제 · <b>Ctrl+Z / Ctrl+Y</b> 되돌리기·다시 실행 · <b>Ctrl+C / Ctrl+X / Ctrl+V</b> 마디 복사·잘라내기·붙여넣기<br>리드시트 가사는 <b>드래그·클릭</b>으로 옮길 가사를 먼저 <b>지정</b>한 뒤, 지정된 가사만 <b>좌우로 드래그</b>해 옮겨요(2px 이상) · 빈 곳 클릭/<kbd>Esc</kbd>로 지정 해제 · <b>Alt+클릭/우클릭</b>으로 원래 위치로 · 가사가 없는 코드 줄 아래 빈 곳을 <b>더블클릭</b>하면 그 자리에 새 가사를 바로 쓸 수 있어요 · <b>페이지 나누기</b> 버튼이나 <code>---</code> 줄로 A4 페이지를 나눠요</div>
+      <div class="pv-hint">💡 악보의 <b>마디 · 코드 · 송폼 이름 · 제목</b>을 클릭하면 선택되고, 아래 팝오버나 위 리본의 <b>색상</b>으로 배경색·글자색을 칠할 수 있어요.<br><b>더블클릭</b>하거나 선택 후 바로 타이핑하면 악보 위에서 직접 고칠 수 있어요 — 다음 마디: <code>,</code> <code>\</code> <code>|</code> 또는 <kbd>Tab</kbd> · 다음 줄: <kbd>Enter</kbd> · 다음 송폼: <kbd>Shift</kbd>+<kbd>Enter</kbd> · 화살표: 제목·카포·송폼·마디를 위·아래로 / 이전·다음 마디(줄의 마지막 마디에서 →는 다음 줄·다음 송폼 첫 마디로, 악보 전체 마지막 줄에서만 새 줄) · 인라인 코드 입력은 한글 자판 상태여도 두벌식 영문으로 자동 변환<br>마디를 <b>드래그</b>하면 여러 칸을 한 번에 선택(Shift+클릭 범위 선택 · <b>Ctrl+클릭</b>으로 떨어진 마디 개별 추가·해제) · <b>Delete</b>는 칸은 두고 내용만 삭제 · <b>Ctrl+Z / Ctrl+Y</b> 되돌리기·다시 실행 · <b>Ctrl+C / Ctrl+X / Ctrl+V</b> 마디 복사·잘라내기·붙여넣기<br>리드시트 가사는 <b>드래그·클릭</b>으로 옮길 가사를 먼저 <b>지정</b>한 뒤, 지정된 가사만 <b>좌우로 드래그</b>해 옮겨요(2px 이상) · 빈 곳 클릭/<kbd>Esc</kbd>로 지정 해제 · <b>Alt+클릭/우클릭</b>으로 원래 위치로 · 가사가 없는 코드 줄 아래 빈 곳을 <b>더블클릭</b>하면 그 자리에 새 가사를 바로 쓸 수 있어요 · <b>페이지 나누기</b> 버튼이나 <code>---</code> 줄로 A4 페이지를 나눠요</div>
     </div>
   </div>
 </div>
@@ -521,8 +529,13 @@ body.sidebar-open .sb-backdrop{opacity:1;pointer-events:auto}
     <span id="viewPageLabel">1 / 1</span>
     <button id="btnViewNext" title="다음 페이지 (→)">›</button>
   </span>
-  <button id="btnViewBack" title="편집 모드로 돌아가기 (Esc)">✏️ 편집으로 돌아가기</button>
+  <span class="view-zoom" aria-label="보기 배율">
+    <button id="btnViewZoomOut" title="축소 (-10%)">-</button>
+    <button id="btnViewZoomReset" class="auto" title="자동 맞춤 (100%) · 클릭하면 자동 맞춤으로 초기화">100%</button>
+    <button id="btnViewZoomIn" title="확대 (+10%)">+</button>
+  </span>
   <button id="btnViewPng" title="현재 악보를 PNG 이미지로 저장">⬇ PNG 저장</button>
+  <button id="btnViewBack" title="편집 모드로 돌아가기 (Esc)">✏️ 편집으로 돌아가기</button>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="importFile" accept=".json,application/json" hidden>
@@ -697,10 +710,51 @@ function normalizeCodeBarText(s){
 function normalizeCodeText(text){
   return mapCodeLines(text, function(tok){ return capChordRoots(tok); });
 }
-// 코드 인라인 입력창: 영문자·숫자·코드 기호만 허용 (한글 음절/자모 등은 자동 제거) + 첫 글자 대문자
+// 코드 인라인 입력창: 영문자·숫자·코드 기호만 허용 + 첫 글자 대문자
 function filterCodeInlineValue(v){
   var s = String(v == null ? '' : v).replace(/[^A-Za-z0-9#\/()+\-°∆ø,| \\♯♭]/g, '');
   return normalizeCodeBarText(s);
+}
+/* ---------- 한글 두벌식 자판 → 영문 키 자동 변환 ----------
+   한글 키보드 상태로 코드를 쳐도 두벌식 자판 위치를 그대로 영문으로 해석한다.
+   예) ㅁ→a(A), ㅡ→m, ㅁㅡ→am(Am), ㅊ→c(C), ㅎ→g(G)
+   완성형 음절(AC00–D7A3)·호환 자모(3131–3163)·조합용 자모(1100–11FF) 모두 지원 */
+var HANGUL_KEY = {
+  'ㄱ':'r','ㄲ':'R','ㄴ':'s','ㄷ':'e','ㄸ':'E','ㄹ':'f','ㅁ':'a','ㅂ':'q','ㅃ':'Q','ㅅ':'t','ㅆ':'T','ㅇ':'d','ㅈ':'w','ㅉ':'W','ㅊ':'c','ㅋ':'z','ㅌ':'x','ㅍ':'v','ㅎ':'g',
+  'ㅏ':'k','ㅐ':'o','ㅑ':'i','ㅒ':'O','ㅓ':'j','ㅔ':'p','ㅕ':'u','ㅖ':'P','ㅗ':'h','ㅘ':'hk','ㅙ':'ho','ㅚ':'hl','ㅛ':'y','ㅜ':'n','ㅝ':'nj','ㅞ':'np','ㅟ':'nl','ㅠ':'b','ㅡ':'m','ㅢ':'ml','ㅣ':'l',
+  'ㄳ':'rt','ㄵ':'sw','ㄶ':'sg','ㄺ':'fr','ㄻ':'fa','ㄼ':'fq','ㄽ':'ft','ㄾ':'fx','ㄿ':'fv','ㅀ':'fg','ㅄ':'qt'
+};
+var HANGUL_CHO = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+var HANGUL_JUNG = ['ㅏ','ㅐ','ㅑ','ㅒ','ㅓ','ㅔ','ㅕ','ㅖ','ㅗ','ㅘ','ㅙ','ㅚ','ㅛ','ㅜ','ㅝ','ㅞ','ㅟ','ㅠ','ㅡ','ㅢ','ㅣ'];
+var HANGUL_JONG = ['','ㄱ','ㄲ','ㄳ','ㄴ','ㄵ','ㄶ','ㄷ','ㄹ','ㄺ','ㄻ','ㄼ','ㄽ','ㄾ','ㄿ','ㅀ','ㅁ','ㅂ','ㅄ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+var RE_HANGUL = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7A3]/;
+function hangulToTwoSetKey(text){
+  var s = String(text == null ? '' : text), out = '';
+  for (var i = 0; i < s.length; i++){
+    var code = s.charCodeAt(i), ch = s.charAt(i);
+    if (code >= 0xAC00 && code <= 0xD7A3){
+      var v = code - 0xAC00;
+      var cho = Math.floor(v / 588), jung = Math.floor((v % 588) / 28), jong = v % 28;
+      out += (HANGUL_KEY[HANGUL_CHO[cho]] || '') + (HANGUL_KEY[HANGUL_JUNG[jung]] || '') + (HANGUL_KEY[HANGUL_JONG[jong]] || '');
+    } else if (code >= 0x1100 && code <= 0x1112){
+      out += HANGUL_KEY[HANGUL_CHO[code - 0x1100]] || '';
+    } else if (code >= 0x1161 && code <= 0x1175){
+      out += HANGUL_KEY[HANGUL_JUNG[code - 0x1161]] || '';
+    } else if (code >= 0x11A8 && code <= 0x11C2){
+      out += HANGUL_KEY[HANGUL_JONG[code - 0x11A7]] || '';
+    } else if (HANGUL_KEY[ch]){
+      out += HANGUL_KEY[ch];
+    } else {
+      out += ch;
+    }
+  }
+  return out;
+}
+// 코드 입력값: 한글 자판 → 영문 변환 후 허용 문자 필터 + 루트 대문자
+function convertCodeInlineValue(v){
+  var s = String(v == null ? '' : v);
+  if (RE_HANGUL.test(s)) s = hangulToTwoSetKey(s);
+  return filterCodeInlineValue(s);
 }
 
 /**
@@ -719,7 +773,7 @@ function parseBar(raw){
     var gap = k === 0 ? 0 : (m.index - prevEnd);
     var txt = capChordRoots(m[0].replace(/^[-–—]+|[-–—]+$/g, ''));
     if (txt !== '' && txt !== '/'){
-      toks.push({ text: txt, gap: gap });
+      toks.push({ text: txt, gap: gap, pos: m.index });
     }
     prevEnd = m.index + m[0].length;
     k++;
@@ -746,7 +800,7 @@ function parseBar(raw){
   var acc = 0;
   var chords = toks.map(function(t, idx){
     var start = acc; acc += w[idx];
-    return { text: t.text, weight: w[idx], start: start, frac: start / denom };
+    return { text: t.text, weight: w[idx], start: start, frac: start / denom, pos: t.pos };
   });
   return { raw: cleaned.trim(), texts: toks.map(function(t){ return t.text; }), weights: w, chords: chords, total: total };
 }
@@ -944,6 +998,9 @@ var _chordSegCache = {};
    SVG(textLength) · Canvas(scale) · 히트박스가 모두 이 segments/width 하나를 공유. */
 var ACC_SQUEEZE = 0.75;
 var ACC_GAP = 0.25;
+// ♯/♭ 가독성: 기존 0.62/0.56× 위첨자보다 살짝 크게(+16%) + 900 굵기로 또렷하게
+var ACC_SIZE_BOOST = 1.16;
+var ACC_WEIGHT = 900;
 function isAccidentalText(t){ return t === '♯' || t === '♭'; }
 function glyphInkMetrics(text, size, weight){
   var c = mctx(); c.font = fontStr(size, weight);
@@ -964,7 +1021,10 @@ function chordDisplayRuns(text, size, weight){
     var chunks = String(p.text).split(/([♯♭])/);
     chunks.forEach(function(ch){
       if (!ch) return;
-      runs.push({ text:ch, size:sz, dy:dy, acc:isAccidentalText(ch) });
+      var acc = isAccidentalText(ch);
+      // 임시표는 글자 크기를 살짝 키우고 굵게 (가로 압착 ACC_SQUEEZE는 그대로 유지)
+      var asz = acc ? Math.round(sz * ACC_SIZE_BOOST * 100) / 100 : sz;
+      runs.push({ text:ch, size:asz, dy:dy, acc:acc, weight:(acc ? ACC_WEIGHT : rgt) });
     });
   });
   return runs;
@@ -976,7 +1036,7 @@ function chordDisplaySegments(text, size, weight){
   var runs = chordDisplayRuns(text, size, wgt);
   var laid = [], prevInkRight = 0, prevWasAcc = false, nextPen = 0;
   runs.forEach(function(run, i){
-    var m = glyphInkMetrics(run.text, run.size, wgt);
+    var m = glyphInkMetrics(run.text, run.size, run.weight || wgt);
     var sx = run.acc ? ACC_SQUEEZE : 1;
     var adv = m.adv * sx;
     var inkL = m.inkL * sx, inkR = m.inkR * sx;
@@ -985,7 +1045,7 @@ function chordDisplaySegments(text, size, weight){
     else if (prevWasAcc || run.acc) pen = prevInkRight + ACC_GAP - inkL;
     else pen = nextPen;
     var inkEnd = pen + inkR;
-    laid.push({ text:run.text, size:run.size, dy:run.dy, ox:pen, sx:sx, adv:adv, inkL:inkL, inkR:inkR, inkEnd:inkEnd });
+    laid.push({ text:run.text, size:run.size, dy:run.dy, weight:run.weight, ox:pen, sx:sx, adv:adv, inkL:inkL, inkR:inkR, inkEnd:inkEnd });
     prevInkRight = inkEnd;
     prevWasAcc = run.acc;
     nextPen = pen + adv;
@@ -999,6 +1059,7 @@ function chordDisplaySegments(text, size, weight){
     var L = laid[i];
     var w = (i < laid.length - 1) ? Math.max(0, laid[i + 1].ox - L.ox) : Math.max(0, total - L.ox);
     var sg = { text:L.text, size:L.size, dy:L.dy, ox:round2(L.ox), w:round2(w), inkL:round2(L.inkL), inkR:round2(L.inkR) };
+    if (L.weight && L.weight !== wgt) sg.weight = L.weight;
     if (L.sx !== 1){ sg.sx = L.sx; sg.tl = round2(L.adv); }
     segs.push(sg);
   }
@@ -1111,6 +1172,18 @@ function getSizes(song){
   return z;
 }
 function cellOf(song, key){ return (song && song.cells && song.cells[key]) || {}; }
+// 마디(bar) 안의 한 코드 토큰에 걸리는 부분 글자색 구간을 토큰 로컬 좌표로 잘라 반환
+function chordRangesForToken(song, cellKey, bar, ch){
+  if (!bar || typeof ch.pos !== 'number') return null;
+  var all = textColorRanges(song, cellKey, String(bar.raw || '').length);
+  if (!all) return null;
+  var tokLen = String(ch.text || '').length, loc = [];
+  all.forEach(function(r){
+    var s = Math.max(r.s, ch.pos), e = Math.min(r.e, ch.pos + tokLen);
+    if (e > s) loc.push({ s:s - ch.pos, e:e - ch.pos, color:r.color });
+  });
+  return loc.length ? loc : null;
+}
 
 /* 표 형식 마디 내부 코드 배치 — 실제 박자(frac) 시작 위치 기준 + 겹침 방지
    · 1코드: 0% · 2코드 2-2: 0% / 50% · 3코드 2-1-1: 0/50/75% 등
@@ -1272,7 +1345,7 @@ function buildTable(song, P, Z){
     var needTop = (sec.label ? labelH() : 0) + (firstCellH == null ? 0 : firstCellH);
     if (hasContent() && (pageBreakBetween(breaks, lastLine, firstLine) || full(needTop))) newPage();
     if (sec.label){
-      ops.push({ t:'text', x:PAD, y:y + secS * 0.85, text:sec.label, size:secS, weight:800, color:cellOf(song, 'sec:' + si).color || '#111111' });
+      ops.push({ t:'text', x:PAD, y:y + secS * 0.85, text:sec.label, size:secS, weight:800, color:cellOf(song, 'sec:' + si).color || '#111111', ranges:textColorRanges(song, 'sec:' + si, sec.label.length) });
       hits.push({ kind:'section', key:'sec:' + si, desc:'송폼 이름 · ' + sec.label, x:PAD - 3, y:y - 4, w:Math.min(cw, measureText(sec.label, secS, 800) + 12), h:secS * 1.3, fontSize:secS, weight:800, align:'left' });
       y += labelH();
     }
@@ -1292,7 +1365,8 @@ function buildTable(song, P, Z){
         for (var i = 0; i < 4; i++){
           var bi = baseIdx + i, bar = chunk[i];
           var x = PAD + i * cw / 4, w = cw / 4;
-          if (!bar){ ops.push({ t:'rect', x:x, y:y, w:w, h:cellH, fill:'#ffffff', stroke:'#1f2937', sw:1.3 }); continue; }
+          // 없는 마디(삭제로 줄어든 칸)는 빈 상자·히트박스 없이 아예 그리지 않는다 (유령 칸 방지)
+          if (!bar) continue;
           var key = si + ':' + ri + ':' + bi;
           var c = cells[key] || {};
           var descBase = (sec.label || '송폼') + ' · ' + (ri + 1) + '번째 줄 ' + (bi + 1) + '번째 마디';
@@ -1309,7 +1383,8 @@ function buildTable(song, P, Z){
             var ch = chords[ti];
             var col = (c.tokens && c.tokens[ti]) || c.color || '#111111';
             var ww = lay[ti].w;
-            var op = makeChordOp(ch.text, codeS, 700, col, tx, codeBaseY, Math.max(10, innerX + innerW - tx));
+            var locRanges = chordRangesForToken(song, key, bar, ch);
+            var op = makeChordOp(ch.text, codeS, 700, col, tx, codeBaseY, Math.max(10, innerX + innerW - tx), locRanges ? { ranges:locRanges } : null);
             if (fitW != null && fitW < ww - 0.05) op.fit = Math.min(op.fit || fitW, fitW);
             ops.push(op);
             var hitX = tx - 3;
@@ -1417,7 +1492,7 @@ function buildLeadsheet(song, P, Z){
     if (sec.label){
       var labY = y + secS * 0.9;
       var labW = Math.min(240, Math.max(24, measureText(sec.label, secS, 800) + 10));
-      ops.push(fitOp({ t:'text', x:PAD, y:labY, text:sec.label, size:secS, weight:800, color:cellOf(song, 'sec:' + si).color || '#111111', maxW:240 }));
+      ops.push(fitOp({ t:'text', x:PAD, y:labY, text:sec.label, size:secS, weight:800, color:cellOf(song, 'sec:' + si).color || '#111111', maxW:240, ranges:textColorRanges(song, 'sec:' + si, sec.label.length) }));
       hits.push({ kind:'section', key:'sec:' + si, desc:'송폼 이름 · ' + sec.label, x:PAD - 3, y:y - 2, w:labW + 6, h:Math.round(secS * 1.25), fontSize:secS, weight:800, align:'left',
         editRect:{ x:PAD - 2, y:y, w:Math.max(36, labW), h:Math.round(secS * 1.25) } });
       y += labelH;
@@ -1452,7 +1527,8 @@ function buildLeadsheet(song, P, Z){
               var tx = bx + 5 + ch.frac * (barW - 10);
               var col = (c.tokens && c.tokens[ti2]) || c.color || '#111111';
               var cw2 = measureChordWidth(ch.text, codeS, 700);
-              var cop = makeChordOp(ch.text, codeS, 700, col, tx, staffY - 5, Math.max(12, bx + barW - 3 - tx));
+              var locR = chordRangesForToken(song, key, bar, ch);
+              var cop = makeChordOp(ch.text, codeS, 700, col, tx, staffY - 5, Math.max(12, bx + barW - 3 - tx), locR ? { ranges:locR } : null);
               ops.push(cop);
               hits.push({ kind:'token', key:key, token:ti2, desc:descBase + ' · ' + ch.text, x:tx - 3, y:staffY - 5 - codeS * 0.95, w:Math.min((cop.fit || cw2) + 6, bx + barW - tx), h:codeS * 1.2 });
             })(bar.chords[ti], ti);
@@ -1569,6 +1645,37 @@ function selRectMarkup(item, attr){
   out += '<rect' + a + ' x="' + round2(h.x + 1) + '" y="' + round2(h.y + 1) + '" width="' + round2(Math.max(6, h.w - 2)) + '" height="' + round2(Math.max(6, h.h - 2)) + '" fill="none" stroke="#4f46e5" stroke-width="2.6" stroke-dasharray="7 4" rx="3" pointer-events="none"/>';
   return out;
 }
+/* ---------- 부분 글자색 (드래그 지정 구간만 색상) ---------- */
+function textColorRanges(song, key, len){
+  var tc = (song && song.textColors && song.textColors[key]) || null;
+  if (!tc || !tc.length || !(len > 0)) return null;
+  var out = [];
+  tc.forEach(function(r){
+    var s = Math.max(0, Math.min(len, r.s | 0)), e = Math.max(0, Math.min(len, r.e | 0));
+    if (e > s && r.color) out.push({ s:s, e:e, color:r.color });
+  });
+  if (!out.length) return null;
+  out.sort(function(a, b){ return a.s - b.s; });
+  return out;
+}
+function colorAtRange(ranges, idx, fallback){
+  if (!ranges) return fallback;
+  for (var i = 0; i < ranges.length; i++){ if (idx >= ranges[i].s && idx < ranges[i].e) return ranges[i].color; }
+  return fallback;
+}
+// 텍스트를 색 구간별 런으로 분할 — startIdx는 ranges 좌표계에서 text[0]의 위치
+function colorRunsForText(text, startIdx, ranges, fallbackColor){
+  var s = String(text == null ? '' : text), out = [];
+  if (!s) return out;
+  if (!ranges || !ranges.length){ out.push({ text:s, color:fallbackColor || null }); return out; }
+  var cur = null;
+  for (var i = 0; i < s.length; i++){
+    var c = colorAtRange(ranges, startIdx + i, null);
+    if (cur && cur.color === c) cur.text += s.charAt(i);
+    else { cur = { text:s.charAt(i), color:c }; out.push(cur); }
+  }
+  return out;
+}
 function opsToSvg(model, sel){
   var W = model.W, H = model.H, s = '';
   s += '<svg id="sheetSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="악보 미리보기" style="user-select:none">';
@@ -1586,12 +1693,19 @@ function opsToSvg(model, sel){
         var sc = (op.fit && op.width) ? op.fit / op.width : 1;
         var baseX = op.x;
         var txtAttrs = ' font-family="' + FONT_STACK_ATTR + '" font-size="' + op.size + '" font-weight="' + (op.weight || 700) + '" fill="' + (op.color || '#111111') + '" text-anchor="start"' + (op.italic ? ' font-style="italic"' : '');
-        var inner = '';
+        var inner = '', chOff = 0;
         op.segments.forEach(function(sg){
           var sx = sc !== 1 ? sg.ox : baseX + sg.ox;
           var sy = sc !== 1 ? sg.dy : op.y + sg.dy;
           var tl = (sg.sx && sg.sx !== 1 && sg.tl != null) ? ' textLength="' + round2(sg.tl) + '" lengthAdjust="spacingAndGlyphs"' : '';
-          inner += '<tspan x="' + round2(sx) + '" y="' + round2(sy) + '" font-size="' + sg.size + '"' + tl + '>' + esc(sg.text) + '</tspan>';
+          var fw = sg.weight ? ' font-weight="' + sg.weight + '"' : '';
+          var runs = colorRunsForText(sg.text, chOff, op.ranges, null);
+          chOff += String(sg.text == null ? '' : sg.text).length;
+          runs.forEach(function(rn, ri){
+            var head = (ri === 0) ? (' x="' + round2(sx) + '" y="' + round2(sy) + '" font-size="' + sg.size + '"' + tl) : (' font-size="' + sg.size + '"');
+            var fl = rn.color ? ' fill="' + esc(rn.color) + '"' : '';
+            inner += '<tspan' + head + fw + fl + '>' + esc(rn.text) + '</tspan>';
+          });
         });
         if (sc !== 1){
           var sx2 = Math.round(sc * 1000) / 1000;
@@ -1605,7 +1719,17 @@ function opsToSvg(model, sel){
         var fit = op.fit ? ' textLength="' + round2(op.fit) + '" lengthAdjust="spacingAndGlyphs"' : '';
         // 가사는 연속 스페이스·앞 여백을 그대로: xml:space=preserve + 렌더용 \u00A0 치환 (원본 op.text 는 일반 공백 유지)
         var lyrAttrs = op.lyric ? ' xml:space="preserve" style="white-space:pre"' : '';
-        var textOut = op.lyric ? esc(op.text).replace(/ /g, '\u00A0') : esc(op.text);
+        var textOut;
+        if (op.ranges && op.ranges.length){
+          var truns = colorRunsForText(op.text, 0, op.ranges, null), tout = '';
+          truns.forEach(function(rn){
+            var rawT = op.lyric ? rn.text.replace(/ /g, '\u00A0') : rn.text;
+            tout += rn.color ? ('<tspan fill="' + esc(rn.color) + '">' + esc(rawT) + '</tspan>') : esc(rawT);
+          });
+          textOut = tout;
+        } else {
+          textOut = op.lyric ? esc(op.text).replace(/ /g, '\u00A0') : esc(op.text);
+        }
         s += '<text x="' + round2(op.x) + '" y="' + round2(op.y) + '" font-family="' + FONT_STACK_ATTR + '" font-size="' + op.size + '" font-weight="' + (op.weight || 500) + '" fill="' + (op.color || '#111111') + '" text-anchor="' + anchor + '"' + it + lyrAttrs + fit + '>' + textOut + '</text>';
       }
     }
@@ -1657,24 +1781,53 @@ function renderCanvas(model, scale){
           ctx.translate(baseX2, op.y);
           if (sc2 !== 1) ctx.scale(sc2, 1);
           ctx.textAlign = 'left';
+          var chOff2 = 0;
           op.segments.forEach(function(sg){
-            ctx.font = fontStr(sg.size, op.weight || 700, op.italic);
+            var segW = sg.weight || op.weight || 700;
+            ctx.font = fontStr(sg.size, segW, op.italic);
+            var runs = colorRunsForText(sg.text, chOff2, op.ranges, null);
+            chOff2 += String(sg.text == null ? '' : sg.text).length;
+            var runX = 0;
             if (sg.sx && sg.sx !== 1){
-              ctx.save(); ctx.translate(sg.ox, sg.dy); ctx.scale(sg.sx, 1); ctx.fillText(sg.text, 0, 0); ctx.restore();
+              ctx.save(); ctx.translate(sg.ox, sg.dy); ctx.scale(sg.sx, 1);
+              runs.forEach(function(rn){
+                ctx.fillStyle = rn.color || op.color || '#111111';
+                ctx.fillText(rn.text, runX, 0); runX += ctx.measureText(rn.text).width;
+              });
+              ctx.restore();
             } else {
-              ctx.fillText(sg.text, sg.ox, sg.dy);
+              runs.forEach(function(rn){
+                ctx.fillStyle = rn.color || op.color || '#111111';
+                ctx.fillText(rn.text, sg.ox + runX, sg.dy); runX += ctx.measureText(rn.text).width;
+              });
             }
           });
           ctx.restore();
         } else {
           ctx.font = fontStr(op.size, op.weight || 500, op.italic);
           ctx.textAlign = op.anchor === 'middle' ? 'center' : op.anchor === 'end' ? 'right' : 'left';
-          var w = ctx.measureText(op.text).width;
-          if (op.fit && Math.abs(w - op.fit) > 0.01){
-            var sx = op.fit / w;
-            ctx.save(); ctx.translate(op.x, op.y); ctx.scale(sx, 1); ctx.fillText(op.text, 0, 0); ctx.restore();
+          if (op.ranges && op.ranges.length){
+            var truns2 = colorRunsForText(op.text, 0, op.ranges, null);
+            var totW = 0;
+            truns2.forEach(function(rn){ totW += ctx.measureText(rn.text).width; });
+            var sxR = (op.fit && Math.abs(totW - op.fit) > 0.01) ? (op.fit / totW) : 1;
+            var startX = op.anchor === 'middle' ? -totW / 2 : op.anchor === 'end' ? -totW : 0;
+            ctx.save(); ctx.translate(op.x, op.y); if (sxR !== 1) ctx.scale(sxR, 1);
+            ctx.textAlign = 'left';
+            var rx0 = startX;
+            truns2.forEach(function(rn){
+              ctx.fillStyle = rn.color || op.color || '#111111';
+              ctx.fillText(rn.text, rx0, 0); rx0 += ctx.measureText(rn.text).width;
+            });
+            ctx.restore();
           } else {
-            ctx.fillText(op.text, op.x, op.y);
+            var w = ctx.measureText(op.text).width;
+            if (op.fit && Math.abs(w - op.fit) > 0.01){
+              var sx = op.fit / w;
+              ctx.save(); ctx.translate(op.x, op.y); ctx.scale(sx, 1); ctx.fillText(op.text, 0, 0); ctx.restore();
+            } else {
+              ctx.fillText(op.text, op.x, op.y);
+            }
           }
         }
       }
@@ -1708,7 +1861,7 @@ var toastTimer = null;
 var confirmResolve = null;
 
 function makeSong(id, mode, text){
-  return { id:id, mode:mode, editMode:'code', text:text, cells:{}, lyricOffsets:{}, sizes: clone(DEFAULT_SIZES), accidental:'#', shift:0, capo:'',
+  return { id:id, mode:mode, editMode:'code', text:text, cells:{}, textColors:{}, lyricOffsets:{}, sizes: clone(DEFAULT_SIZES), accidental:'#', shift:0, capo:'',
            showForm:true, showTime:true, showLyricsInTable:false, folderId:'', favorite:false, updatedAt: Date.now() };
 }
 function capoOf(song){ return String((song && song.capo != null) ? song.capo : '').replace(/\r?\n/g, ' ').trim(); }
@@ -1730,6 +1883,18 @@ function normalizeSong(s){
   var d = makeSong(s.id || uid(), (s.mode === 'leadsheet' ? 'leadsheet' : 'table'), typeof s.text === 'string' ? s.text : '');
   d.text = normalizeCodeText(typeof s.text === 'string' ? s.text : '');
   if (s.cells && typeof s.cells === 'object') d.cells = s.cells;
+  d.textColors = {};
+  if (s.textColors && typeof s.textColors === 'object'){
+    Object.keys(s.textColors).forEach(function(k){
+      var arr = s.textColors[k];
+      if (!Array.isArray(arr)) return;
+      var kept = [];
+      arr.forEach(function(r){
+        if (r && typeof r.color === 'string' && r.color && isFinite(r.s) && isFinite(r.e) && (r.e | 0) > (r.s | 0)) kept.push({ s:r.s | 0, e:r.e | 0, color:r.color });
+      });
+      if (kept.length) d.textColors[k] = kept;
+    });
+  }
   if (s.lyricOffsets && typeof s.lyricOffsets === 'object'){
     d.lyricOffsets = {};
     Object.keys(s.lyricOffsets).forEach(function(k){ var v = s.lyricOffsets[k]; if (typeof v === 'number' && isFinite(v) && v !== 0) d.lyricOffsets[k] = v; });
@@ -1787,6 +1952,7 @@ function snapshotSong(song){
   return JSON.stringify({
     text: song.text || '',
     cells: song.cells || {},
+    textColors: song.textColors || {},
     lyricOffsets: song.lyricOffsets || {},
     sizes: song.sizes || {},
     accidental: song.accidental === 'b' ? 'b' : '#',
@@ -1841,6 +2007,7 @@ function applyHistorySnapshot(song, snapStr){
   try { s = JSON.parse(snapStr); } catch (e){ return; }
   song.text = typeof s.text === 'string' ? s.text : '';
   song.cells = (s.cells && typeof s.cells === 'object') ? s.cells : {};
+  song.textColors = (s.textColors && typeof s.textColors === 'object') ? s.textColors : {};
   song.lyricOffsets = (s.lyricOffsets && typeof s.lyricOffsets === 'object') ? s.lyricOffsets : {};
   var z = clone(DEFAULT_SIZES);
   if (s.sizes) for (var k in DEFAULT_SIZES) if (typeof s.sizes[k] === 'number' && isFinite(s.sizes[k])) z[k] = s.sizes[k];
@@ -2010,6 +2177,11 @@ function colorValueOf(hit, field){
   return '';
 }
 function applyColor(field, value, coalesce){
+  if (partialCtxActive()){
+    // 인라인 입력창에서 지정한 글자 구간만 색 변경 (글자색만 지원)
+    if (field === 'bg' || field === 'token') return;
+    return applyPartialTextColor(value, coalesce);
+  }
   var hit = selHit();
   var multi = selectedCells.length > 1;
   if (!hit && !multi){ toast('먼저 악보에서 마디(칸)를 클릭해 선택해 주세요'); return; }
@@ -2042,6 +2214,7 @@ function applyColor(field, value, coalesce){
   historyCommit(coalesce ? ('color:' + keys.join(',') + ':' + field) : null);
 }
 function clearSelectedColors(){
+  if (partialCtxActive()) return applyPartialTextColor('', false);
   if (sel && sel.kind === 'lyric'){
     var lk = lyricOffsetKeyFromHit(sel._hit || { key:sel.key, verse:sel.verse, bar:sel.bar });
     if (lk && lyricOffsetsOf(cur())[lk] != null){ resetLyricOffset(lk); return; }
@@ -2060,6 +2233,7 @@ function clearSelectedColors(){
   else toast('지울 색이 없어요');
 }
 function refreshColorUi(){
+  if (partialCtxActive()){ updatePartialColorUi(); return; }
   var hit = selHit();
   // 선택 표시 문구
   var info = $('#rbSelInfo');
@@ -2265,6 +2439,19 @@ function remapSongKeys(song, docBefore, lineMap, removedBarsOld){
     no[nk + ':' + verse + ':' + nb] = oldOff[k];
   });
   song.lyricOffsets = no;
+  // 부분 글자색: 마디(코드) 키도 같은 규칙으로 이동, 삭제된 칸은 버림
+  var oldTc = song.textColors || {}, ntc = {};
+  Object.keys(oldTc).forEach(function(k){
+    if (k.indexOf('sec:') === 0){ ntc[k] = oldTc[k]; return; }
+    var p = k.split(':'); if (p.length < 3) return;
+    var si = +p[0], ri = +p[1], bi = +p[2];
+    var nk = mapRow(si, ri); if (!nk) return;
+    var rms = rbo[si + ':' + ri] || [];
+    if (rms.indexOf(bi) >= 0) return;
+    var nb = bi - rms.filter(function(x){ return x < bi; }).length;
+    ntc[nk + ':' + nb] = oldTc[k];
+  });
+  song.textColors = ntc;
 }
 function lineMapAfterDelete(total, removedSet){
   var map = {}, j = 0;
@@ -2422,17 +2609,58 @@ function cutSelectedCells(){
   toast('마디 잘라내기');
   return true;
 }
+// 현재 송폼(섹션) 맨 아래에 빈 4마디 줄을 n개 덧붙인다 (붙여넣기 자동 줄 생성용 · 히스토리 커밋은 호출부에서)
+function addRowsToSection(si, n){
+  var song = cur(); if (!song || !(n > 0)) return false;
+  var doc = scanDoc(song.text);
+  var sec = doc.sections[si]; if (!sec) return false;
+  var maxLine = sec.lineIndex;
+  sec.rows.forEach(function(row){
+    if (row.lineIndex > maxLine) maxLine = row.lineIndex;
+    row.lyricLineIndexes.forEach(function(li){ if (li > maxLine) maxLine = li; });
+  });
+  if (maxLine < 0) maxLine = song.text.split('\n').length - 1;
+  var lines = song.text.split('\n');
+  var oldTotal = lines.length;
+  var insAt = maxLine + 1;
+  var add = []; for (var i = 0; i < n; i++) add.push(BAR_TEMPLATE);
+  Array.prototype.splice.apply(lines, [insAt, 0].concat(add));
+  var map = {}; for (var mi = 0; mi < oldTotal; mi++) map[mi] = mi < insAt ? mi : mi + n;
+  song.text = lines.join('\n'); song.updatedAt = Date.now();
+  remapSongKeys(song, doc, map, {});
+  return true;
+}
 function pasteEntries(entries){
   var song = cur();
   var targets = selectedCellKeys();
   if (!targets.length){ toast('붙여넣을 마디를 먼저 클릭해 주세요'); return false; }
-  var order = cellKeysInOrder();
+  function orderFromText(){
+    var doc = scanDoc(song.text), out = [];
+    doc.sections.forEach(function(sec, si){ sec.rows.forEach(function(row, ri){ var n = Math.max(1, row.bars.length); for (var bb = 0; bb < n; bb++) out.push(si + ':' + ri + ':' + bb); }); });
+    return out;
+  }
+  var order = orderFromText();
+  var startIdx = order.indexOf(targets[0]);
+  if (startIdx < 0) startIdx = 0;
+  // 붙여넣을 내용이 지금 남은 칸(빈칸·여유줄)보다 많으면 부족한 만큼 현재 송폼 아래에 새 줄을 자동으로 만든다
+  var needCells = (entries.length === 1 && targets.length > 1) ? 0 : entries.length;
+  if (needCells > 0){
+    var avail = order.length - startIdx;
+    if (needCells > avail){
+      var needRows = Math.ceil((needCells - avail) / 4);
+      var sp0 = parseCellKey(targets[0]);
+      if (sp0 && addRowsToSection(sp0.si, needRows)){
+        order = orderFromText();
+        startIdx = order.indexOf(targets[0]);
+        if (startIdx < 0) startIdx = 0;
+        window.__pasteAddedRows = needRows;
+      }
+    }
+  }
   var plan = [];
   if (entries.length === 1 && targets.length > 1){
     targets.forEach(function(k){ plan.push({ key: k, entry: entries[0] }); });
   } else {
-    var startIdx = order.indexOf(targets[0]);
-    if (startIdx < 0) startIdx = 0;
     for (var i = 0; i < entries.length; i++){
       var tk = (targets.length > 1 && entries.length === targets.length) ? targets[i] : order[startIdx + i];
       if (!tk) break;
@@ -2456,18 +2684,27 @@ function pasteEntries(entries){
   song.updatedAt = Date.now();
   $('#songText').value = song.text;
   renderSongList(); renderPreview(); saveSoon(); historyCommit(null);
-  toast('마디 붙여넣기');
+  toast(entries.length > 1 ? entries.length + '마디 붙여넣기' : '마디 붙여넣기');
   return true;
 }
 function pasteClipboard(){
   var targets = selectedCellKeys();
   if (!targets.length){ toast('붙여넣을 마디를 먼저 클릭해 주세요'); return false; }
+  window.__pasteAddedRows = 0;
   if (internalClip && internalClip.length) return pasteEntries(internalClip);
   try {
     if (navigator.clipboard && navigator.clipboard.readText){
       navigator.clipboard.readText().then(function(t){
         if (!t){ toast('붙여넣을 내용이 없어요'); return; }
-        pasteEntries([{ text: String(t).split(/\r?\n/)[0], cell: {} }]);
+        var rawLines = String(t).replace(/\r\n?/g, '\n').split('\n').filter(function(x){ return x.trim() !== ''; });
+        var ents = [];
+        rawLines.forEach(function(ln){
+          var segs = ln.split(/[\\,|]/);
+          if (segs.length > 1 && segs[0].trim() === '' && segs[segs.length - 1].trim() === '') segs = segs.slice(1, -1);
+          segs.forEach(function(sg){ ents.push({ text: sg.trim(), cell: {} }); });
+        });
+        if (!ents.length) ents = [{ text: '', cell: {} }];
+        pasteEntries(ents);
       }).catch(function(){ toast('붙여넣을 내용이 없어요'); });
       return true;
     }
@@ -2748,14 +2985,60 @@ function selectSong(id){
   syncEditor(); renderSongList(); renderPreview(); saveNow();
   if (window.innerWidth <= 760) setSidebar(false);
 }
+// 텍스트 에디터: 코드 줄에 한글이 섞이면 두벌식 영문으로 자동 변환 (제목·송폼·가사·메타 줄은 한글 그대로)
+// 메타 줄을 새로 타이핑하는 중(예: '진행순서')에 코드 줄로 오인하지 않도록 구분자(| , \ / #)가 있는 코드 줄만 변환한다.
+function convertTextareaCodeLine(line){
+  if (!line || !line.trim()) return line;
+  if (!RE_HANGUL.test(line)) return line;
+  var cls = classifyLine(line);
+  if (cls.kind !== 'code') return line;
+  if (!/[|\\,\/#]/.test(line)) return line;
+  var conv = hangulToTwoSetKey(line);
+  return conv.replace(/[^A-Za-z0-9#\/()+\-°∆ø,| \\♯♭]/g, '');
+}
+function convertTextareaCodeLines(raw){
+  var lines = String(raw).split('\n');
+  var changed = false;
+  var out = lines.map(function(line){
+    var c = convertTextareaCodeLine(line);
+    if (c !== line) changed = true;
+    return c;
+  });
+  return changed ? out.join('\n') : raw;
+}
+function convertedTextPrefixLen(raw, pos){
+  if (pos == null) return null;
+  var lines = String(raw).slice(0, pos).split('\n');
+  var fullLines = String(raw).split('\n');
+  var total = 0;
+  for (var i = 0; i < lines.length; i++){
+    var isLastPartial = (i === lines.length - 1);
+    if (!isLastPartial){ total += convertTextareaCodeLine(lines[i]).length; continue; }
+    var fullLine = fullLines[i] != null ? fullLines[i] : lines[i];
+    var qualifies = convertTextareaCodeLine(fullLine) !== fullLine;
+    if (!qualifies){ total += lines[i].length; }
+    else { total += hangulToTwoSetKey(lines[i]).replace(/[^A-Za-z0-9#\/()+\-°∆ø,| \\♯♭]/g, '').length; }
+  }
+  return total;
+}
 function onTextChanged(){
   var song = cur();
   var ta = $('#songText');
   var raw = ta.value;
-  var norm = textComposing ? raw : normalizeCodeText(raw);
-  if (norm !== raw){
-    try { var c0 = ta.selectionStart, c1 = ta.selectionEnd; ta.value = norm; ta.setSelectionRange(c0, c1); }
-    catch (err) { ta.value = norm; }
+  var norm = raw;
+  if (!textComposing){
+    var conv = convertTextareaCodeLines(raw);
+    var willChange = (conv !== raw);
+    norm = normalizeCodeText(conv);
+    if (norm !== raw){
+      try {
+        var c0 = ta.selectionStart, c1 = ta.selectionEnd;
+        var n0 = willChange ? convertedTextPrefixLen(raw, c0) : c0;
+        var n1 = willChange ? convertedTextPrefixLen(raw, c1) : c1;
+        ta.value = norm;
+        ta.setSelectionRange(Math.max(0, Math.min(norm.length, n0 == null ? norm.length : n0)), Math.max(0, Math.min(norm.length, n1 == null ? norm.length : n1)));
+      } catch (err) { ta.value = norm; }
+    }
   }
   song.text = norm;
   song.updatedAt = Date.now();
@@ -3450,9 +3733,21 @@ function codeRowInfoOfKey(key){
   var doc = scanDoc(cur().text);
   var sec = doc.sections[p.si]; var row = sec && sec.rows[p.ri]; if (!row) return null;
   var nBars = Math.max(1, row.bars.length);
-  return { si:p.si, ri:p.ri, bi:p.bi, nBars:nBars, isLineEnd:(p.bi % 4 === 3) || (p.bi >= nBars - 1) };
+  return { si:p.si, ri:p.ri, bi:p.bi, nBars:nBars, isLineEnd:(p.bi >= nBars - 1) };
 }
-// 줄의 마지막 마디에서 ArrowRight: 같은 송폼의 바로 아래 줄이 있으면 그 줄 첫 마디(새 줄을 만들지 않음)
+// 줄의 마지막 마디에서 ArrowRight: 악보 전체에서 다음 줄(다음 송폼의 첫 줄 포함)이 있으면 새 줄 없이 그 줄 첫 마디로.
+// 악보 전체의 가장 아랫줄(마지막 송폼의 마지막 줄)일 때만 null → 호출부가 새 4마디 줄을 만든다.
+function codeNextRowAfter(key){
+  var p = parseCellKey(key); if (!p) return null;
+  var rows = codeRowList(scanDoc(cur().text));
+  var idx = -1;
+  for (var i = 0; i < rows.length; i++) if (rows[i].si === p.si && rows[i].ri === p.ri){ idx = i; break; }
+  if (idx < 0) return null;
+  var nx = rows[idx + 1];
+  if (!nx) return null;
+  return { si:nx.si, ri:nx.ri, bi:0, key:nx.si + ':' + nx.ri + ':0' };
+}
+// (하위 호환) 같은 송폼 안의 바로 아래 줄만 찾기
 function codeRowBelowInSection(key){
   var p = parseCellKey(key); if (!p) return null;
   var doc = scanDoc(cur().text);
@@ -3686,20 +3981,74 @@ function resetSelectedLyricOffsets(){
 function resetLyricSelectionState(){
   selectedLyrics = []; lyricAnchorKey = null; lyricSelectDrag = null; lyricDrag = null; lyricPreview = null;
 }
-// 보기 모드: 첫 페이지(A4 한 장) 전체가 현재 뷰포트 안에 스크롤 없이 들어오도록 폭을 자동 계산
-// (1장짜리·여러 장 공통 — 첫 페이지 높이가 뷰포트 높이에 딱 맞고, 2·3페이지도 같은 크기로 아래로 이어짐)
-function layoutViewMode(){
+// 보기 모드: 자동 맞춤 폭 계산 + 수동 줌 배율
+//  · 여러 장 / A4를 꽉 채운 1장: A4 1장(900×1273) 전체가 뷰포트 안에 스크롤 없이 들어오게
+//  · A4를 아직 다 안 채운 1장: 아래 빈 A4 여백까지 줄이지 않고 실제 내용(+하단 여백) 높이에 맞춰 뷰포트에 꽉 차게
+var viewZoom = 1;              // 1 = 자동 맞춤(100%), 0.5~2.0 (±10% 단계)
+var VIEW_ZOOM_MIN = 0.5, VIEW_ZOOM_MAX = 2.0, VIEW_ZOOM_STEP = 0.1;
+var VIEW_WORK_PAD_T = 10, VIEW_WORK_PAD_B = 12;   // body.view-mode .workspace padding 상·하
+var VIEW_SIDE_PAD = 32;                            // 좌우 padding 16px × 2
+var VIEW_SINGLE_BOTTOM_PAD = 24;                   // 900 좌표 기준 — 내용 아래 숨 쉴 여백
+var VIEW_SINGLE_FULL_SLACK = 48;                   // A4와 남는 여백이 이보다 작으면 "A4 꽉 채움"으로 보고 A4 전체 맞춤
+function viewFitMetrics(){
   var root = document.documentElement;
-  if (!viewMode){ root.style.removeProperty('--vm-page-w'); return; }
   var vw = window.innerWidth || root.clientWidth || 1280;
   var vh = window.innerHeight || root.clientHeight || 900;
-  var availH = Math.max(160, vh - 54 - 14);   // body.view-mode .workspace padding-top 54px(플로팅 바 띠) + 아래 여유 14px
-  var availW = Math.max(160, vw - 32);        // 좌우 padding 16px × 2
-  var w = Math.floor(availH * 210 / 297);     // A4 세로 비율 210:297
-  if (w > availW) w = Math.floor(availW);
+  var availH = Math.max(160, vh - VIEW_WORK_PAD_T - VIEW_WORK_PAD_B);
+  var availW = Math.max(160, vw - VIEW_SIDE_PAD);
+  var single = (pageModels.length === 1);
+  var contentH = PAGE_H, boxH = PAGE_H, mode = 'a4';
+  if (single){
+    var h = (pageModels[0] && pageModels[0].H) ? pageModels[0].H : PAGE_H;
+    if (h < PAGE_H - VIEW_SINGLE_FULL_SLACK){
+      contentH = h;
+      boxH = Math.min(PAGE_H, h + VIEW_SINGLE_BOTTOM_PAD);
+      mode = 'content';
+    }
+  }
+  var baseW = Math.floor(availH * SHEET_W / boxH);
+  if (baseW > availW) baseW = Math.floor(availW);
+  if (baseW < 120) baseW = 120;
+  return { vw:vw, vh:vh, availH:availH, availW:availW, baseW:baseW, contentH:contentH, boxH:boxH, mode:mode };
+}
+function updateViewZoomUi(){
+  var lbl = $('#btnViewZoomReset'); if (!lbl) return;
+  lbl.textContent = Math.round(viewZoom * 100) + '%';
+  var auto = Math.abs(viewZoom - 1) < 0.001;
+  lbl.classList.toggle('auto', auto);
+  lbl.title = auto ? '자동 맞춤 (100%) · 클릭하면 자동 맞춤으로 초기화' : '클릭하면 자동 맞춤(100%)으로 초기화';
+  window.__viewZoom = viewZoom;
+}
+function layoutViewMode(){
+  var root = document.documentElement;
+  if (!viewMode){ root.style.removeProperty('--vm-page-w'); root.style.removeProperty('--vm-single-ar'); return; }
+  var m = viewFitMetrics();
+  if (m.mode === 'content') root.style.setProperty('--vm-single-ar', SHEET_W + ' / ' + m.boxH);
+  else root.style.removeProperty('--vm-single-ar');
+  var w = Math.max(80, Math.round(m.baseW * viewZoom));
   root.style.setProperty('--vm-page-w', w + 'px');
   window.__vmPageW = w;
+  window.__vmBaseW = m.baseW;
+  window.__vmFit = { mode:m.mode, contentH:m.contentH, boxH:m.boxH, baseW:m.baseW, zoom:viewZoom, w:w };
+  updateViewZoomUi();
 }
+function setViewZoom(z){
+  if (!viewMode) return false;
+  var nz = Math.round(Math.max(VIEW_ZOOM_MIN, Math.min(VIEW_ZOOM_MAX, z)) * 10) / 10;
+  viewZoom = nz;
+  var ws = $('#workspace');
+  var keepTop = ws ? ws.scrollTop : 0, keepLeft = ws ? ws.scrollLeft : 0;
+  layoutViewMode();
+  if (ws){
+    // 확대/축소해도 보고 있던 위치를 최대한 유지
+    var prev = ws.style.scrollBehavior; ws.style.scrollBehavior = 'auto';
+    ws.scrollTop = keepTop; ws.scrollLeft = keepLeft; ws.style.scrollBehavior = prev;
+  }
+  window.__viewZoomChange = { zoom:viewZoom, pct:Math.round(viewZoom * 100), w:window.__vmPageW };
+  return true;
+}
+function viewZoomBy(d){ return setViewZoom(viewZoom + d); }
+function resetViewZoom(){ return setViewZoom(1); }
 // 보기 모드 페이지 넘김 — 여러 장이면 현재 페이지만 중앙에 표시하고 플로팅 바에 ‹ n / N › 를 보여준다
 function applyViewPage(){
   if (!sheetWrap) return;
@@ -3748,14 +4097,17 @@ function setViewMode(on){
     resetLyricSelectionState();
     if (state && state.sidebarOpen) setSidebar(false, true);
     viewPageIdx = 0;
+    viewZoom = 1;            // 보기 모드에 새로 들어오면 항상 자동 맞춤(100%)으로 시작
     renderPreview();
   } else {
     viewPageIdx = 0;
+    viewZoom = 1;
     document.body.classList.remove('view-paged');
     renderPreview();
   }
   layoutViewMode();
   applyViewPage();
+  var ws = $('#workspace'); if (ws && viewMode){ ws.scrollTop = 0; ws.scrollLeft = 0; }
   window.__viewMode = viewMode;
   return viewMode;
 }
@@ -4007,11 +4359,17 @@ function finishInlineEdit(mode){
   var st = inlineState; if (!st) return null;
   var input = st.input;
   var song = cur();
+  // 코드 인라인 입력창에 아직 한글이 남아 있으면(조합 종료 전 blur 등) 영문으로 변환해 저장
+  var finalVal = input.value;
+  if (mode !== 'cancel' && st.target && st.target.kind === 'code'){
+    finalVal = convertCodeInlineValue(finalVal);
+    if (finalVal !== input.value) input.value = finalVal;
+  }
   // 빈 가사 칸에서 아무것도 입력하지 않았으면 빈 > 줄을 만들지 않고 원문 그대로 유지
-  var noChange = st.target.kind === 'lyric' && !String(st.originalValue || '').trim() && !String(input.value || '').trim();
+  var noChange = st.target.kind === 'lyric' && !String(st.originalValue || '').trim() && !String(finalVal || '').trim();
   if (mode !== 'cancel' && song && song.id === st.songId && !noChange){
-    if (st.target.kind !== 'section' || String(input.value).trim()){
-      applyInlineAndRefresh(st.target, input.value, st.originalText);
+    if (st.target.kind !== 'section' || String(finalVal).trim()){
+      applyInlineAndRefresh(st.target, finalVal, st.originalText);
     }
   }
   if ((mode === 'cancel' || noChange) && song && song.id === st.songId){
@@ -4028,6 +4386,7 @@ function finishInlineEdit(mode){
   inlineState = null;
   window.__inline = null;
   if (input && input.parentNode) input.parentNode.removeChild(input);
+  if (partialPopOpen){ popOpen = false; partialPopOpen = false; partialCtx = null; window.__partialCtx = null; $('#colorPop').classList.add('hidden'); }
   if (mode !== 'cancel' && song && song.id === st.songId) historyCommit(null);
   return st.target;
 }
@@ -4052,22 +4411,50 @@ function openInlineEdit(target, opts){
   }
   input.value = val;
   sheetWrap.appendChild(input);
-  inlineState = { target:target, hit:hit, songId:song.id, originalText:song.text, originalValue:val, originalCapo:(opts.prevCapo !== undefined ? String(opts.prevCapo) : (song.capo == null ? '' : String(song.capo))), input:input };
+  inlineState = { target:target, hit:hit, songId:song.id, originalText:song.text, originalValue:val, originalCapo:(opts.prevCapo !== undefined ? String(opts.prevCapo) : (song.capo == null ? '' : String(song.capo))), input:input, composing:false, deferredBlur:false };
   positionInlineEdit();
   window.__inline = { kind:target.kind, key:target.key, si:target.si, ri:target.ri, bi:target.bi, verse:target.verse, beat:(target.beat || 0) };
   if (opts.value != null) applyInlineAndRefresh(target, val, song.text);
-  input.addEventListener('input', function(){
+  // 코드 인라인 입력창: 한글 두벌식 자판 → 영문 키로 자동 변환, IME 조합 중에는 값을 건드리지 않는다
+  function convertCodeInlineNow(){
+    var oldV = input.value;
+    var cOld = (input.selectionStart == null) ? oldV.length : input.selectionStart;
+    var newV = convertCodeInlineValue(oldV);
+    if (newV !== oldV){
+      var beforeV = convertCodeInlineValue(oldV.slice(0, cOld));
+      var nc = Math.max(0, Math.min(newV.length, beforeV.length));
+      input.value = newV;
+      try { input.setSelectionRange(nc, nc); } catch (errF) {}
+    }
+  }
+  input.addEventListener('compositionstart', function(){
+    if (inlineState && inlineState.input === input) inlineState.composing = true;
+  });
+  input.addEventListener('compositionupdate', function(){
+    if (inlineState && inlineState.input === input) inlineState.composing = true;
+  });
+  input.addEventListener('compositionend', function(){
     if (!inlineState || inlineState.input !== input) return;
-    // 코드 인라인 입력창: 영문/숫자/코드 기호만 남기고(한글 차단) 첫 글자는 대문자로
+    inlineState.composing = false;
     if (target.kind === 'code'){
-      var oldV = input.value;
-      var fV = filterCodeInlineValue(oldV);
-      if (fV !== oldV){
-        var cOld = (input.selectionStart == null) ? oldV.length : input.selectionStart;
-        var beforeV = filterCodeInlineValue(oldV.slice(0, cOld));
-        input.value = fV;
-        try { input.setSelectionRange(beforeV.length, beforeV.length); } catch (errF) {}
-      }
+      convertCodeInlineNow();
+      applyInlineAndRefresh(inlineState.target, input.value, inlineState.originalText);
+      checkInlinePartialSelection(input);
+    } else {
+      applyInlineAndRefresh(inlineState.target, input.value, inlineState.originalText);
+      checkInlinePartialSelection(input);
+    }
+  });
+  input.addEventListener('input', function(e){
+    if (!inlineState || inlineState.input !== input) return;
+    var composing = (e && e.isComposing) || inlineState.composing;
+    if (target.kind === 'code'){
+      // IME 조합 중에는 value를 자르거나 바꾸지 않는다 (조합이 깨지며 글자가 지워지던 버그 방지)
+      if (composing) return;
+      convertCodeInlineNow();
+      applyInlineAndRefresh(inlineState.target, input.value, inlineState.originalText);
+      checkInlinePartialSelection(input);
+      return;
     }
     // 빈 가사 칸: 입력을 지워 빈 값으로 돌아가면 원문 그대로 복원 (빈 > 줄을 남기지 않음)
     if (target.kind === 'lyric' && !String(inlineState.originalValue || '').trim() && !String(input.value || '').trim()){
@@ -4084,12 +4471,23 @@ function openInlineEdit(target, opts){
       return;
     }
     applyInlineAndRefresh(inlineState.target, input.value, inlineState.originalText);
+    checkInlinePartialSelection(input);
   });
   input.addEventListener('blur', function(){
     if (!inlineState || inlineState.input !== input) return;
+    if (partialCtxActive()){
+      // 색상 팝오버와 상호작용 중(글자색 직접 고르기 등)에는 인라인 편집을 바로 닫지 않는다
+      inlineState.deferredBlur = true;
+      return;
+    }
     finishInlineEdit('commit');
   });
   input.addEventListener('keydown', function(e){ handleInlineKeydown(e, input); });
+  input.addEventListener('focus', function(){ if (inlineState && inlineState.input === input) inlineState.deferredBlur = false; });
+  // 드래그/키보드로 글자 구간을 지정하면 그 자리에 색상 팝오버를 띄워 둔다 (송폼 이름 · 코드 텍스트)
+  input.addEventListener('select', function(){ checkInlinePartialSelection(input); });
+  input.addEventListener('mouseup', function(){ setTimeout(function(){ checkInlinePartialSelection(input); }, 0); });
+  input.addEventListener('keyup', function(){ checkInlinePartialSelection(input); });
   revealInlineInput(input);
   focusCaret(input, opts.caret || 'all');
   return true;
@@ -4223,13 +4621,13 @@ function handleInlineKeydown(e, input){
     }
     if (e.key === 'ArrowRight' && input.selectionStart === input.value.length && input.selectionEnd === input.value.length){
       if (target.kind === 'code'){
-        // 줄의 마지막(4번째) 마디에서 →: 같은 송폼의 아래 줄이 있으면 새 줄 없이 그 줄 첫 마디로,
-        // 각 송폼의 마지막 줄일 때만 새 4마디 줄을 만들어 첫 마디로
+        // 줄의 마지막 마디에서 →: 악보 전체에서 다음 줄(다음 송폼 첫 줄 포함)이 있으면 새 줄 없이 그 줄 첫 마디로,
+        // 악보 전체의 가장 아랫줄(마지막 송폼의 마지막 줄)일 때만 새 4마디 줄을 만들어 첫 마디로
         var arInfo = codeRowInfoOfKey(target.key);
         if (arInfo && arInfo.isLineEnd){
           e.preventDefault(); e.stopPropagation();
           var aSi = target.si, aRi = target.ri;
-          var aBelow = codeRowBelowInSection(target.key);
+          var aBelow = codeNextRowAfter(target.key);
           finishInlineEdit('commit');
           if (aBelow){
             openInlineEdit(codeTargetFromKey(aBelow.key), { caret:'end' });
@@ -4352,6 +4750,7 @@ function positionPop(cx, cy, hit){
   window.__popRect = { left:Math.round(left), top:Math.round(top), width:w, height:h };
 }
 function openPop(hit, cx, cy){
+  partialPopOpen = false; partialCtx = null; window.__partialCtx = null;
   sel = { kind: hit.kind, key: hit.key, token: hit.token };
   sel._hit = hit;
   if (hit.kind === 'cell' || hit.kind === 'token'){
@@ -4370,7 +4769,99 @@ function openPop(hit, cx, cy){
 }
 function closePop(){
   popOpen = false;
+  partialPopOpen = false; partialCtx = null; window.__partialCtx = null;
   $('#colorPop').classList.add('hidden');
+  if (inlineState && inlineState.deferredBlur){
+    inlineState.deferredBlur = false;
+    finishInlineEdit('commit');
+  }
+}
+
+/* ============================================================
+   인라인 입력창에서 드래그 지정한 글자 구간만 색 바꾸기 (송폼 이름 · 코드 텍스트)
+   ============================================================ */
+var partialCtx = null;      // { songId, kind:'section'|'code', key, start, end }
+var partialPopOpen = false;
+function partialCtxActive(){
+  return !!(partialPopOpen && partialCtx && cur() && cur().id === partialCtx.songId);
+}
+function partialColorAt(song, key, idx){
+  var rr = (song && song.textColors && song.textColors[key]) || [];
+  for (var i = 0; i < rr.length; i++) if (idx >= rr[i].s && idx < rr[i].e) return rr[i].color;
+  return null;
+}
+function updatePartialColorUi(){
+  $('#cpTitle').textContent = '선택한 글자색';
+  $('#cpBgRow').style.display = 'none';
+  $('#cpTokRow').style.display = 'none';
+  $('#cpTextRow').style.display = '';
+  $('#cpTxtLabel').textContent = '선택 글자색';
+  $('#cpDeleteSection').style.display = 'none';
+  $('#cpDeleteRow').style.display = 'none';
+  $('#cpDeleteCell').style.display = 'none';
+  $('#cpClear').style.display = '';
+  $('#cpClear').textContent = '선택 글자색 지우기';
+  var song = cur();
+  var curCol = partialCtx ? partialColorAt(song, partialCtx.key, partialCtx.start) : null;
+  $$('#swText .sw').forEach(function(b){ b.classList.toggle('sel', !!curCol && b.getAttribute('data-v') === curCol); });
+}
+function positionPartialPop(input){
+  var pop = $('#colorPop');
+  var r = input.getBoundingClientRect();
+  pop.style.left = '0px'; pop.style.top = '0px';
+  var w = pop.offsetWidth || pop.getBoundingClientRect().width || 348;
+  var h = pop.offsetHeight || pop.getBoundingClientRect().height || 200;
+  var margin = 8, gap = 8, vw = window.innerWidth, vh = window.innerHeight;
+  var left = clamp(Math.round(r.left), margin, Math.max(margin, vw - w - margin));
+  var top = Math.round(r.bottom + gap);
+  if (top + h > vh - margin) top = Math.round(r.top - gap - h);
+  top = clamp(top, margin, Math.max(margin, vh - h - margin));
+  pop.style.left = left + 'px'; pop.style.top = top + 'px';
+  window.__popRect = { left:left, top:top, width:w, height:h };
+  window.__partialPopRect = { left:left, top:top, width:w, height:h, inputTop:Math.round(r.top), inputBottom:Math.round(r.bottom) };
+}
+function checkInlinePartialSelection(input){
+  if (!inlineState || inlineState.input !== input) return;
+  var t = inlineState.target; if (!t) return;
+  if (t.kind !== 'section' && t.kind !== 'code'){ if (partialPopOpen) closePop(); return; }
+  var s = input.selectionStart, e = input.selectionEnd;
+  if (s == null || e == null || s === e){ if (partialPopOpen) closePop(); return; }
+  var key = (t.kind === 'section') ? ('sec:' + t.si) : t.key;
+  partialCtx = { songId:inlineState.songId, kind:t.kind, key:key, start:Math.min(s, e), end:Math.max(s, e) };
+  partialPopOpen = true;
+  popOpen = true;
+  $('#colorPop').classList.remove('hidden');
+  updatePartialColorUi();
+  positionPartialPop(input);
+  window.__partialCtx = clone(partialCtx);
+}
+function applyPartialTextColor(value, coalesce){
+  var song = cur(); if (!song || !partialCtx) return false;
+  var key = partialCtx.key, s = partialCtx.start, e = partialCtx.end;
+  if (!(e > s)) return false;
+  var tc = song.textColors || {};
+  var list = (tc[key] || []).slice();
+  var out = [];
+  list.forEach(function(r){
+    if (r.e <= s || r.s >= e){ out.push(r); return; }
+    if (r.s < s) out.push({ s:r.s, e:s, color:r.color });
+    if (r.e > e) out.push({ s:e, e:r.e, color:r.color });
+  });
+  if (value) out.push({ s:s, e:e, color:value });
+  out.sort(function(a, b){ return a.s - b.s; });
+  if (out.length){
+    song.textColors = song.textColors || {};
+    song.textColors[key] = out;
+  } else if (song.textColors){
+    delete song.textColors[key];
+  }
+  song.updatedAt = Date.now();
+  renderPreview();
+  saveSoon();
+  updatePartialColorUi();
+  window.__partialApply = { key:key, start:s, end:e, color:value || '' };
+  historyCommit(coalesce ? ('ptext:' + key + ':' + s + ':' + e) : null);
+  return true;
 }
 
 /* ============================================================
@@ -4397,6 +4888,9 @@ function bindEvents(){
   $('#btnViewPng').addEventListener('click', function(){ downloadPng(); });
   $('#btnViewPrev').addEventListener('click', function(){ viewPageBy(-1); });
   $('#btnViewNext').addEventListener('click', function(){ viewPageBy(1); });
+  $('#btnViewZoomOut').addEventListener('click', function(){ viewZoomBy(-VIEW_ZOOM_STEP); });
+  $('#btnViewZoomIn').addEventListener('click', function(){ viewZoomBy(VIEW_ZOOM_STEP); });
+  $('#btnViewZoomReset').addEventListener('click', function(){ resetViewZoom(); });
   $('#btnPageBreak').addEventListener('click', insertPageBreak);
   $('#importFile').addEventListener('change', function(e){
     var f = e.target.files && e.target.files[0];
@@ -4831,6 +5325,10 @@ function bindEvents(){
   });
 
   // 팝오버
+  $('#colorPop').addEventListener('mousedown', function(e){
+    // 부분 글자색 모드: 스와치/버튼 클릭이 인라인 입력창 포커스·드래그 선택을 빼앗지 않게 (직접 고르기 input[type=color]는 제외)
+    if (partialCtxActive() && e.target && e.target.tagName !== 'INPUT') e.preventDefault();
+  });
   $('#cpClose').addEventListener('click', closePop);
   $('#cpClear').addEventListener('click', clearSelectedColors);
   $('#cpDeleteSection').addEventListener('click', function(){ if (sel && sel.kind === 'section') deleteSectionAt(parseInt(String(sel.key).replace('sec:', ''), 10)); });
@@ -4934,12 +5432,12 @@ function bindEvents(){
           var nt = null;
           if (e.key === 'ArrowLeft') nt = codeTargetByOffset(baseKey, -1);
           else {
-            // 줄의 마지막(4번째) 마디에서 →: 같은 송폼의 아래 줄이 있으면 새 줄 없이 그 줄 첫 마디로,
-            // 각 송폼의 마지막 줄일 때만 새 4마디 줄을 만들어 첫 마디로
+            // 줄의 마지막 마디에서 →: 악보 전체에서 다음 줄(다음 송폼 첫 줄 포함)이 있으면 새 줄 없이 그 줄 첫 마디로,
+            // 악보 전체의 가장 아랫줄(마지막 송폼의 마지막 줄)일 때만 새 4마디 줄을 만들어 첫 마디로
             var rInfo = codeRowInfoOfKey(baseKey);
             if (rInfo && rInfo.isLineEnd){
               e.preventDefault();
-              var rBelow = codeRowBelowInSection(baseKey);
+              var rBelow = codeNextRowAfter(baseKey);
               if (rBelow){ var rBk = rBelow.key; selectCellByArrow(rBk); revealCellKey(rBk); }
               else {
                 var rNr = insertCodeRowAfter(rInfo.si, rInfo.ri);
@@ -5065,6 +5563,9 @@ window.ChordChart = {
   insertPageBreak: insertPageBreak,
   setViewMode: setViewMode,
   isViewMode: isViewMode,
+  setViewZoom: setViewZoom,
+  resetViewZoom: resetViewZoom,
+  getViewZoom: function(){ return viewZoom; },
   PAGE_H: PAGE_H,
   BEAT_SEP: BEAT_SEP,
   addLyricVerse: addLyricVerse,
