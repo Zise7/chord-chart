@@ -246,6 +246,27 @@ body.sidebar-open .sb-backdrop{opacity:1;pointer-events:auto}
 .confirm-msg{font-size:13px;color:#475569;line-height:1.55;white-space:pre-line;margin-bottom:14px}
 .confirm-btns{display:flex;justify-content:flex-end;gap:8px}
 
+/* sync (☁️ 동기화) */
+.sync-btn{display:inline-flex;align-items:center;gap:5px;font-weight:700}
+.sync-dot{width:8px;height:8px;border-radius:50%;background:#94a3b8;display:inline-block;flex:none;box-shadow:0 0 0 2px rgba(148,163,184,.20)}
+.sync-dot[data-state="ok"]{background:#22c55e;box-shadow:0 0 0 2px rgba(34,197,94,.20)}
+.sync-dot[data-state="sync"]{background:#3b82f6;box-shadow:0 0 0 2px rgba(59,130,246,.24);animation:syncPulse .9s ease-in-out infinite}
+.sync-dot[data-state="err"]{background:#dc2626;box-shadow:0 0 0 2px rgba(220,38,38,.20)}
+@keyframes syncPulse{0%,100%{opacity:1}50%{opacity:.35}}
+.confirm-box.sync-box{width:min(560px,100%);max-height:calc(100dvh - 30px);overflow-y:auto}
+.sync-desc{font-size:12.5px;color:#475569;line-height:1.62;margin-bottom:11px}
+.sync-field{margin-bottom:8px}
+.sync-field label{display:block;font-size:11.5px;font-weight:800;color:#64748b;margin-bottom:3px}
+.sync-field input{width:100%;border:1px solid #cbd5e1;border-radius:9px;padding:8px 10px;font-size:12.5px;font-family:inherit;outline:none;background:#fff;color:var(--ink)}
+.sync-field input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,70,229,.14)}
+.sync-sql-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;font-weight:800;color:#64748b;margin:10px 0 4px}
+#syncSqlBox{width:100%;height:158px;border:1px solid #cbd5e1;border-radius:9px;padding:8px 9px;font-family:'D2Coding','Noto Sans Mono CJK KR',ui-monospace,Consolas,monospace;font-size:10.5px;line-height:1.5;color:#334155;background:#f8fafc;resize:vertical;outline:none;white-space:pre;overflow:auto}
+.sync-status{font-size:12px;color:#64748b;background:#f8fafc;border:1px dashed #d7dce5;border-radius:9px;padding:7px 10px;margin:10px 0;line-height:1.55;white-space:pre-line;word-break:break-word}
+.sync-status.ok{color:#166534;background:#f0fdf4;border-color:#bbf7d0}
+.sync-status.err{color:#b91c1c;background:#fef2f2;border-color:#fecaca}
+.sync-btns{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.sync-btns .grow{flex:1}
+
 /* toast */
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(16px);background:#111827;color:#fff;font-size:13px;font-weight:600;padding:10px 16px;border-radius:12px;box-shadow:0 8px 24px rgba(2,6,23,.3);opacity:0;pointer-events:none;transition:opacity .18s, transform .18s;z-index:95;max-width:calc(100vw - 30px);text-align:center;white-space:pre-line}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
@@ -271,7 +292,7 @@ body.sidebar-open .sb-backdrop{opacity:1;pointer-events:auto}
      대신 .paper 안쪽 padding 10mm로 악보 가장자리 여백을 만들고, 각 장이 A4 안에 확실히 들어가게 한다. */
   @page{size:A4 portrait;margin:0}
   html,body{height:auto !important;overflow:visible !important;background:#fff !important}
-  .titlebar,.ribbon,#sidebar,.sb-backdrop,.editor-card,#colorPop,#confirmWrap,#toast,.pv-hint,#btnSidebar{display:none !important}
+  .titlebar,.ribbon,#sidebar,.sb-backdrop,.editor-card,#colorPop,#confirmWrap,#promptWrap,#syncWrap,#toast,.pv-hint,#btnSidebar{display:none !important}
   .frame{margin-left:0 !important;height:auto !important;display:block !important}
   .workspace{display:block !important;overflow:visible !important;padding:0 !important;background:#fff !important;height:auto !important}
   .doc-area{display:block !important}
@@ -305,6 +326,7 @@ body.sidebar-open .sb-backdrop{opacity:1;pointer-events:auto}
       <button id="btnViewMode" title="악보만 크게 보기 · 읽기 전용 (Esc로 복귀)">👁 보기 모드</button>
       <button id="btnExportJson" class="sm-hide" title="모든 곡을 JSON 파일로 백업">JSON 백업</button>
       <button id="btnImportJson" class="sm-hide" title="JSON 백업 파일에서 복원">JSON 복원</button>
+      <button id="btnSync" class="sync-btn" type="button" title="Supabase 클라우드 동기화 설정" aria-label="동기화 설정"><span class="sync-dot" id="syncDot" data-state="off" aria-hidden="true"></span>☁️ 동기화</button>
     </div>
   </header>
 
@@ -540,6 +562,25 @@ body.sidebar-open .sb-backdrop{opacity:1;pointer-events:auto}
     </div>
   </div>
 </div>
+<!-- ===== ☁️ 동기화 모달 (Supabase) ===== -->
+<div id="syncWrap" class="confirm-wrap" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="syncTitle">
+  <div class="confirm-box sync-box">
+    <div class="confirm-title" id="syncTitle">☁️ 동기화 · Supabase</div>
+    <div class="sync-desc">PC와 다른 PC·폰의 코드악보 보관함을 같은 내용으로 맞춥니다. <b>supabase.com</b>에서 무료 프로젝트를 만든 뒤 SQL Editor에서 아래 SQL을 한 번 실행하고, Project Settings → API의 <b>Project URL</b>과 <b>anon public</b> 키를 붙여넣으세요. 두 기기에 같은 값을 넣으면 됩니다. 입력한 값은 소스에 저장되지 않고 이 브라우저의 localStorage에만 보관돼요.</div>
+    <div class="sync-field"><label for="syncUrl">Project URL</label><input type="text" id="syncUrl" placeholder="abcdefghijkl.supabase.co" spellcheck="false" autocomplete="off" aria-label="Project URL"></div>
+    <div class="sync-field"><label for="syncKey">anon public 키</label><input type="text" id="syncKey" placeholder="anon public 키를 붙여넣으세요" spellcheck="false" autocomplete="off" aria-label="anon public 키"></div>
+    <div class="sync-sql-head"><span>SQL 준비 코드 (app_docs 테이블)</span><button id="btnCopySyncSql" class="mini-btn" type="button" title="SQL 준비 코드 복사">📋 SQL 복사</button></div>
+    <textarea id="syncSqlBox" readonly spellcheck="false" aria-label="Supabase SQL 준비 코드"></textarea>
+    <div class="sync-status" id="syncStatusText">아직 연결하지 않았어요. 지금은 이 브라우저(로컬)에만 저장됩니다.</div>
+    <div class="sync-btns">
+      <button id="btnSyncDisconnect" class="danger-ghost" type="button" title="이 브라우저의 동기화 연결을 해제 (로컬 보관함은 유지)">연결 해제</button>
+      <span class="grow"></span>
+      <button id="btnSyncClose" type="button">닫기</button>
+      <button id="btnSyncNow" type="button" title="저장된 설정으로 지금 바로 맞추기">지금 동기화</button>
+      <button id="btnSyncSave" class="primary" type="button" title="입력한 주소·키를 저장하고 바로 동기화">저장 및 동기화</button>
+    </div>
+  </div>
+</div>
 <div id="viewBar" class="view-bar" role="toolbar" aria-label="보기 모드 도구">
   <span id="viewPageNav" class="view-page-nav" aria-label="페이지 이동">
     <button id="btnViewPrev" title="이전 페이지 (←)">‹</button>
@@ -573,6 +614,15 @@ var DEFAULT_SIZES = Object.freeze({ title: 44, section: 16, code: 21, lyric: 12.
 var SIZE_LIMITS = { title:[28,64,1], section:[11,24,1], code:[14,32,1], lyric:[9,20,0.5], lineGap:[0,60,2], boxSize:[80,160,10] };
 var CUSTOM_DEFAULTS_KEY = 'chordChartStudio.customDefaults.v1';
 var SIZE_LINK_KEY = 'chordChartStudio.sizeLink.v1';
+/* ☁️ Supabase 동기화 설정은 소스에 하드코딩하지 않는다 — 브라우저 localStorage에만 저장 */
+var SYNC_STORE_KEY = 'chordChartStudio.sync.v1';
+var SYNC_TOMB_KEY = 'chordChartStudio.tombstones.v1';
+var SYNC_DEFAULTS_AT_KEY = 'chordChartStudio.customDefaultsAt.v1';
+var SYNC_SIZE_LINK_AT_KEY = 'chordChartStudio.sizeLinkAt.v1';
+var SYNC_DOC_ID = 'chord-chart:library';
+var SYNC_PUSH_DELAY = 1500;
+var SYNC_MAX_TOMB_AGE = 60 * 24 * 60 * 60 * 1000;
+var DEFAULT_SAMPLE_AT = 1767225600000;  /* 2026-01-01 — 기본 샘플은 고정 시각이라 다른 기기의 편집본이 항상 더 새로움 */
 var BAR_TEMPLATE = ' |  |  | ';        // 파이프 3개 → 4마디 슬롯
 var FONT_STACK = 'Pretendard, "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
 var FONT_STACK_ATTR = "Pretendard, 'Noto Sans KR', 'Noto Sans CJK KR', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif";
@@ -1943,6 +1993,7 @@ function capoOf(song){ return String((song && song.capo != null) ? song.capo : '
 function defaultState(){
   var s1 = makeSong('sample-exclaim', 'table', SAMPLE_EXCLAIM);
   var s2 = makeSong('sample-street', 'leadsheet', SAMPLE_STREET);
+  s1.updatedAt = DEFAULT_SAMPLE_AT;
   s2.updatedAt = s1.updatedAt - 1000;
   return {
     songs: [ s1, s2 ],
@@ -1993,6 +2044,7 @@ function loadState(){
       if (st && Array.isArray(st.songs) && st.songs.length){
         st.songs = st.songs.map(normalizeSong);
         st.folders = (Array.isArray(st.folders) ? st.folders : []).filter(function(f){ return f && typeof f.id === 'string' && typeof f.name === 'string'; });
+        st.folders.forEach(function(f){ if (!(Number(f.updatedAt) > 0)) f.updatedAt = Number(f.createdAt) || 0; });
         var fids = {}; st.folders.forEach(function(f){ fids[f.id] = true; });
         st.songs.forEach(function(s){ if (s.folderId && !fids[s.folderId]) s.folderId = ''; });
         st.sortMode = (st.sortMode === 'name' || st.sortMode === 'fav') ? st.sortMode : 'recent';
@@ -2011,6 +2063,7 @@ function saveNow(){
   try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
   var el = $('#saveState');
   if (el) el.textContent = '저장됨';
+  scheduleCloudPush();
 }
 function saveSoon(){
   clearTimeout(saveTimer);
@@ -2969,7 +3022,7 @@ function newFolder(){
     name = name.trim();
     if (!name){ toast('이름을 입력해 주세요'); return; }
     if (state.folders.some(function(f){ return f.name.toLowerCase() === name.toLowerCase(); })){ toast('같은 이름의 폴더가 이미 있어요'); return; }
-    var f = { id:'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name:name, createdAt: Date.now() };
+    var f = { id:'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name:name, createdAt: Date.now(), updatedAt: Date.now() };
     state.folders.push(f);
     renderSongList(); saveNow();
     toast('📁 ‘' + name + '’ 폴더를 만들었어요 — 곡 오른쪽 드롭다운에서 옮길 수 있어요');
@@ -2982,7 +3035,7 @@ function renameFolder(){
     name = name.trim();
     if (!name){ toast('이름을 입력해 주세요'); return; }
     if (state.folders.some(function(o){ return o.id !== f.id && o.name.toLowerCase() === name.toLowerCase(); })){ toast('같은 이름의 폴더가 이미 있어요'); return; }
-    f.name = name; renderSongList(); saveNow();
+    f.name = name; f.updatedAt = Date.now(); renderSongList(); saveNow();
     toast('폴더 이름을 ‘' + name + '’(으)로 바꿨어요');
   });
 }
@@ -2991,7 +3044,8 @@ function deleteFolder(){
   var cnt = state.songs.filter(function(s){ return s.folderId === f.id; }).length;
   showConfirm({ title:'폴더 삭제', message:'‘' + f.name + '’ 폴더를 삭제할까요?\n폴더 안의 곡 ' + cnt + '개는 삭제되지 않고 ‘미분류’로 이동해요.', ok:'삭제', cancel:'취소', danger:true }).then(function(ok){
     if (!ok) return;
-    state.songs.forEach(function(s){ if (s.folderId === f.id) s.folderId = ''; });
+    state.songs.forEach(function(s){ if (s.folderId === f.id){ s.folderId = ''; s.updatedAt = Date.now(); } });
+    recordTombstone('folder', f.id);
     state.folders = state.folders.filter(function(x){ return x.id !== f.id; });
     if (state.activeFolder === f.id) state.activeFolder = 'all';
     renderSongList(); saveNow();
@@ -3001,13 +3055,13 @@ function deleteFolder(){
 function moveSongToFolder(id, folderId){
   var s = state.songs.filter(function(x){ return x.id === id; })[0]; if (!s) return;
   if (folderId && !folderNameOf(folderId)) folderId = '';
-  s.folderId = folderId;
+  s.folderId = folderId; s.updatedAt = Date.now();
   renderSongList(); saveNow();
   toast(folderId ? ('📁 ‘' + folderNameOf(folderId) + '’ 폴더로 옮겼어요') : '📁 미분류로 옮겼어요');
 }
 function toggleFavorite(id){
   var s = state.songs.filter(function(x){ return x.id === id; })[0]; if (!s) return;
-  s.favorite = !s.favorite;
+  s.favorite = !s.favorite; s.updatedAt = Date.now();
   renderSongList(); saveSoon();
   toast(s.favorite ? '★ 즐겨찾기에 추가했어요' : '☆ 즐겨찾기에서 뺐어요');
 }
@@ -3551,6 +3605,7 @@ function getSizeLink(){
 function setSizeLink(on){
   sizeLinkState = !!on;
   try { localStorage.setItem(SIZE_LINK_KEY, sizeLinkState ? '1' : '0'); } catch (e){}
+  setSizeLinkAt(Date.now());
   window.__sizeLink = sizeLinkState;
   updateSizeUi();
   toast(sizeLinkState ? '코드·칸크기 비율 연동을 켰어요' : '코드·칸크기 비율 연동을 껐어요');
@@ -3598,6 +3653,7 @@ function saveDefaultSizes(){
   customDefaultsCache = sanitizeSizes(getSizes(song)) || clone(DEFAULT_SIZES);
   customDefaultsLoaded = true;
   try { localStorage.setItem(CUSTOM_DEFAULTS_KEY, JSON.stringify(customDefaultsCache)); } catch (e){}
+  setCustomDefaultsAt(Date.now());
   window.__customDefaults = clone(customDefaultsCache);
   updateSizeUi();
   toast('현재 비율을 기본값으로 저장했어요');
@@ -3638,6 +3694,7 @@ function deleteSong(){
   showConfirm({ title:'곡 삭제', message:'‘' + (parseSongText(song.text).title || '제목 없음') + '’ 곡을 삭제할까요?\n삭제한 곡은 되돌릴 수 없어요.', ok:'삭제', cancel:'취소', danger:true })
   .then(function(ok){
     if (!ok) return;
+    recordTombstone('song', song.id);
     state.songs = state.songs.filter(function(s){ return s.id !== song.id; });
     if (!state.songs.length){
       var ns = makeSong(uid(), 'table', '# 새 노래\n[Intro]\n' + BAR_TEMPLATE + '\n');
@@ -3702,6 +3759,7 @@ function importJsonFile(file){
       if (inDefaults){
         customDefaultsCache = inDefaults; customDefaultsLoaded = true;
         try { localStorage.setItem(CUSTOM_DEFAULTS_KEY, JSON.stringify(inDefaults)); } catch (e){}
+        setCustomDefaultsAt(Date.now());
         window.__customDefaults = clone(inDefaults);
       }
       state.currentId = incoming[0].id; sel = null; selectedCells = []; multiAnchor = null; closePop(); resetLyricSelectionState();
@@ -5025,6 +5083,15 @@ function bindEvents(){
   $('#btnSave').addEventListener('click', function(){ saveNow(); toast('저장했어요'); });
   ['#btnExportJson', '#sbExportJson'].forEach(function(id){ $(id).addEventListener('click', exportJson); });
   ['#btnImportJson', '#sbImportJson'].forEach(function(id){ $(id).addEventListener('click', function(){ $('#importFile').click(); }); });
+
+  // ☁️ 동기화 모달
+  $('#btnSync').addEventListener('click', openSyncModal);
+  $('#btnSyncClose').addEventListener('click', closeSyncModal);
+  $('#btnSyncSave').addEventListener('click', syncSaveClick);
+  $('#btnSyncNow').addEventListener('click', syncNowClick);
+  $('#btnSyncDisconnect').addEventListener('click', disconnectSync);
+  $('#btnCopySyncSql').addEventListener('click', copySyncSql);
+  $('#syncWrap').addEventListener('click', function(e){ if (e.target === $('#syncWrap')) closeSyncModal(); });
   $('#btnUndo').addEventListener('click', function(){ undo(); });
   $('#btnLyricReset').addEventListener('click', function(){ resetSelectedLyricOffsets(); });
   $('#btnRedo').addEventListener('click', function(){ redo(); });
@@ -5518,6 +5585,7 @@ function bindEvents(){
       return;
     }
     if (e.key === 'Escape'){
+      if ($('#syncWrap').classList.contains('open')) { closeSyncModal(); return; }
       if ($('#confirmWrap').classList.contains('open')) { closeConfirm(false); return; }
       if ($('#promptWrap').classList.contains('open')) { closePrompt(null); return; }
       if (popOpen) closePop();
@@ -5527,7 +5595,7 @@ function bindEvents(){
       return;
     }
     if (viewMode) return;
-    if ($('#confirmWrap').classList.contains('open') || $('#promptWrap').classList.contains('open')) return;
+    if ($('#confirmWrap').classList.contains('open') || $('#promptWrap').classList.contains('open') || $('#syncWrap').classList.contains('open')) return;
     var mod = e.ctrlKey || e.metaKey;
     var tgt = e.target || document.activeElement;
     var editable = isEditableTarget(tgt);
@@ -5636,9 +5704,428 @@ function bindEvents(){
 }
 
 /* ============================================================
+   ☁️ Supabase 자동 동기화 (공용 app_docs 테이블 · id = chord-chart:library)
+   — Project URL·anon 키는 소스에 절대 하드코딩하지 않고 브라우저 localStorage에만 저장한다.
+   ============================================================ */
+var SYNC_SQL = [
+  '-- 1) 모든 웹 툴 공용 문서 표 (코드악보 보관함)',
+  'create table if not exists public.app_docs (',
+  '  id text primary key,',
+  '  data jsonb not null,',
+  '  updated_at bigint not null default (extract(epoch from now()) * 1000)::bigint',
+  ');',
+  '',
+  '-- 2) 개인용 접근 정책 (anon 키로 읽고 쓰기)',
+  'alter table public.app_docs enable row level security;',
+  '',
+  'drop policy if exists "app_docs_anon_all" on public.app_docs;',
+  'create policy "app_docs_anon_all" on public.app_docs for all using (true) with check (true);',
+  '',
+  '-- 3) anon · authenticated 역할에 표 권한 부여 (42501 permission denied 방지)',
+  'grant usage on schema public to anon, authenticated;',
+  'grant select, insert, update, delete on public.app_docs to anon, authenticated;'
+].join('\n');
+
+var syncSettings = { url: '', key: '', lastSync: 0 };
+var syncTomb = { songs: {}, folders: {} };
+var syncState = 'off';          // off(미연결·회색) | ok(동기화됨·초록) | sync(동기화 중·파랑) | err(오류·빨강)
+var syncInFlight = null;
+var syncQueued = null;
+var syncLastAutoAt = 0;
+var syncPushTimer = null;
+var syncApplying = false;
+var customDefaultsAtCache = null;
+var sizeLinkAtCache = null;
+
+function loadSyncStorage(){
+  try {
+    var raw = localStorage.getItem(SYNC_STORE_KEY);
+    if (raw){
+      var o = JSON.parse(raw);
+      if (o && typeof o === 'object'){
+        syncSettings.url = typeof o.url === 'string' ? o.url : '';
+        syncSettings.key = typeof o.key === 'string' ? o.key : '';
+        syncSettings.lastSync = Number(o.lastSync) || 0;
+      }
+    }
+  } catch (e) {}
+  try {
+    var rt = localStorage.getItem(SYNC_TOMB_KEY);
+    if (rt){
+      var t = JSON.parse(rt);
+      if (t && typeof t === 'object'){
+        syncTomb.songs = (t.songs && typeof t.songs === 'object') ? t.songs : {};
+        syncTomb.folders = (t.folders && typeof t.folders === 'object') ? t.folders : {};
+      }
+    }
+  } catch (e) {}
+  try { var a = localStorage.getItem(SYNC_DEFAULTS_AT_KEY); customDefaultsAtCache = a ? (Number(a) || 0) : null; } catch (e) {}
+  try { var b = localStorage.getItem(SYNC_SIZE_LINK_AT_KEY); sizeLinkAtCache = b ? (Number(b) || 0) : null; } catch (e) {}
+}
+function saveSyncSettings(){
+  try {
+    localStorage.setItem(SYNC_STORE_KEY, JSON.stringify({ url: syncSettings.url || '', key: syncSettings.key || '', lastSync: syncSettings.lastSync || 0 }));
+  } catch (e) {}
+}
+function saveSyncTomb(){
+  try { localStorage.setItem(SYNC_TOMB_KEY, JSON.stringify(syncTomb)); } catch (e) {}
+}
+function getCustomDefaultsAt(){
+  if (customDefaultsAtCache === null){
+    customDefaultsAtCache = 0;
+    try { customDefaultsAtCache = Number(localStorage.getItem(SYNC_DEFAULTS_AT_KEY)) || 0; } catch (e) {}
+  }
+  return customDefaultsAtCache;
+}
+function setCustomDefaultsAt(ts){
+  customDefaultsAtCache = Number(ts) || 0;
+  try { localStorage.setItem(SYNC_DEFAULTS_AT_KEY, String(customDefaultsAtCache)); } catch (e) {}
+}
+function getSizeLinkAt(){
+  if (sizeLinkAtCache === null){
+    sizeLinkAtCache = 0;
+    try { sizeLinkAtCache = Number(localStorage.getItem(SYNC_SIZE_LINK_AT_KEY)) || 0; } catch (e) {}
+  }
+  return sizeLinkAtCache;
+}
+function setSizeLinkAt(ts){
+  sizeLinkAtCache = Number(ts) || 0;
+  try { localStorage.setItem(SYNC_SIZE_LINK_AT_KEY, String(sizeLinkAtCache)); } catch (e) {}
+}
+function recordTombstone(kind, id){
+  if (!id) return;
+  var k = (kind === 'folder') ? 'folders' : 'songs';
+  if (!syncTomb[k]) syncTomb[k] = {};
+  syncTomb[k][id] = Date.now();
+  saveSyncTomb();
+}
+function syncConfigured(){ return !!(syncSettings.url && syncSettings.key); }
+function syncApiBase(){
+  var url = (syncSettings.url || '').trim().replace(/\/+$/, '');
+  if (!url) return '';
+  if (!/^https?:\/\//i.test(url)) url = 'https' + '://' + url;
+  if (/\/rest\/v1\/?$/i.test(url)) return url.replace(/\/+$/, '');
+  return url + '/rest/v1';
+}
+function syncHeaders(){
+  var key = (syncSettings.key || '').trim();
+  return { 'apikey': key, 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' };
+}
+function readSyncError(res){
+  var p = res.text().then(function(t){ t = String(t || '').replace(/\s+/g, ' ').slice(0, 160); return 'HTTP ' + res.status + (t ? ' · ' + t : ''); }, function(){ return 'HTTP ' + res.status; });
+  return p;
+}
+function timeHm(ts){
+  var d = new Date(ts);
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+function setSyncStatusText(text, kind){
+  var el = $('#syncStatusText');
+  if (el){ el.textContent = text; el.className = 'sync-status' + (kind ? ' ' + kind : ''); }
+}
+function setSyncUiState(st, message, kind){
+  syncState = st;
+  var dot = $('#syncDot'); if (dot) dot.setAttribute('data-state', st);
+  var btn = $('#btnSync');
+  if (btn){
+    var lbl = st === 'ok' ? '동기화됨' : (st === 'sync' ? '동기화 중' : (st === 'err' ? '동기화 오류' : (syncConfigured() ? '동기화 대기' : '미연결')));
+    btn.setAttribute('data-sync-state', st);
+    btn.setAttribute('title', 'Supabase 클라우드 동기화 — ' + lbl);
+  }
+  if (message !== undefined) setSyncStatusText(message, kind);
+}
+
+function normalizeSyncFolder(f){
+  if (!f || typeof f.id !== 'string' || typeof f.name !== 'string') return null;
+  var created = Number(f.createdAt) || 0;
+  return { id: f.id, name: f.name, createdAt: created, updatedAt: Number(f.updatedAt) || created || 0 };
+}
+function normalizeTombMap(m){
+  var out = {};
+  if (m && typeof m === 'object'){
+    Object.keys(m).forEach(function(k){ var v = Number(m[k]); if (k && isFinite(v) && v > 0) out[k] = v; });
+  }
+  return out;
+}
+function normalizeSyncDoc(raw){
+  if (!raw || typeof raw !== 'object') return null;
+  var songs = (Array.isArray(raw.songs) ? raw.songs : []).filter(function(s){ return s && typeof s.id === 'string' && typeof s.text === 'string'; }).map(normalizeSong);
+  var folders = (Array.isArray(raw.folders) ? raw.folders : []).map(normalizeSyncFolder).filter(Boolean);
+  return {
+    app: 'chord-chart-studio', version: 1, id: SYNC_DOC_ID,
+    songs: songs,
+    folders: folders,
+    tombstones: { songs: normalizeTombMap(raw.tombstones && raw.tombstones.songs), folders: normalizeTombMap(raw.tombstones && raw.tombstones.folders) },
+    customDefaults: sanitizeSizes(raw.customDefaults),
+    customDefaultsAt: Number(raw.customDefaultsAt) || 0,
+    sizeLink: raw.sizeLink ? 1 : 0,
+    sizeLinkAt: Number(raw.sizeLinkAt) || 0
+  };
+}
+function buildLocalSyncDoc(){
+  var cd = getCustomDefaults();
+  return normalizeSyncDoc({
+    songs: state.songs,
+    folders: state.folders,
+    tombstones: syncTomb,
+    customDefaults: cd || null,
+    customDefaultsAt: cd ? getCustomDefaultsAt() : 0,
+    sizeLink: getSizeLink() ? 1 : 0,
+    sizeLinkAt: getSizeLinkAt()
+  });
+}
+function stableSyncStringify(v){
+  if (v === null || typeof v !== 'object') return JSON.stringify(v);
+  if (Array.isArray(v)) return '[' + v.map(stableSyncStringify).join(',') + ']';
+  var ks = Object.keys(v).sort();
+  return '{' + ks.map(function(k){ return JSON.stringify(k) + ':' + stableSyncStringify(v[k]); }).join(',') + '}';
+}
+function syncCoreStr(doc){
+  if (!doc) return '';
+  return stableSyncStringify({ songs: doc.songs, folders: doc.folders, tombstones: doc.tombstones, customDefaults: doc.customDefaults, customDefaultsAt: doc.customDefaultsAt, sizeLink: doc.sizeLink, sizeLinkAt: doc.sizeLinkAt });
+}
+function mergeTombMaps(a, b){
+  var out = {};
+  [a, b].forEach(function(m){
+    if (!m || typeof m !== 'object') return;
+    Object.keys(m).forEach(function(k){ var v = Number(m[k]) || 0; if (v > (out[k] || 0)) out[k] = v; });
+  });
+  return out;
+}
+function mergeSyncRecords(localArr, remoteArr, tomb, tsOf){
+  var byId = {}, order = [];
+  (localArr || []).forEach(function(r){ if (r && r.id && !byId[r.id]){ byId[r.id] = { rec: r, ts: tsOf(r) }; order.push(r.id); } });
+  (remoteArr || []).forEach(function(r){
+    if (!r || !r.id) return;
+    var ts = tsOf(r), ex = byId[r.id];
+    if (!ex){ byId[r.id] = { rec: clone(r), ts: ts }; order.push(r.id); }
+    else if (ts > ex.ts){ byId[r.id] = { rec: clone(r), ts: ts }; }
+  });
+  var out = [];
+  order.forEach(function(id){
+    var e = byId[id], t = Number(tomb[id]) || 0;
+    if (t > 0 && t >= e.ts) return;      // 삭제 표시(tombstone)가 더 새로우면 삭제 유지 — 다른 기기에서 되살아나지 않음
+    out.push(clone(e.rec));
+  });
+  return out;
+}
+function pruneTombMap(tomb, aliveIds, now){
+  var out = {};
+  Object.keys(tomb || {}).forEach(function(id){
+    var t = Number(tomb[id]) || 0;
+    if (!(t > 0)) return;
+    if (aliveIds[id]) return;                 // 더 새 수정으로 되살아난 항목은 삭제 표시 제거
+    if (now - t > SYNC_MAX_TOMB_AGE) return;  // 60일 지난 삭제 표시는 정리
+    out[id] = t;
+  });
+  return out;
+}
+function mergeSyncDocs(localDoc, remoteDoc){
+  var l = localDoc, r = remoteDoc;
+  var tomS = mergeTombMaps(l.tombstones.songs, r ? r.tombstones.songs : null);
+  var tomF = mergeTombMaps(l.tombstones.folders, r ? r.tombstones.folders : null);
+  var songs = mergeSyncRecords(l.songs, r ? r.songs : [], tomS, function(s){ return Number(s.updatedAt) || 0; });
+  var folders = mergeSyncRecords(l.folders, r ? r.folders : [], tomF, function(f){ return Number(f.updatedAt || f.createdAt) || 0; });
+  var now = Date.now();
+  var aliveS = {}; songs.forEach(function(s){ aliveS[s.id] = 1; });
+  var aliveF = {}; folders.forEach(function(f){ aliveF[f.id] = 1; });
+  tomS = pruneTombMap(tomS, aliveS, now);
+  tomF = pruneTombMap(tomF, aliveF, now);
+  var merged = {
+    app: 'chord-chart-studio', version: 1, id: SYNC_DOC_ID,
+    songs: songs, folders: folders,
+    tombstones: { songs: tomS, folders: tomF },
+    customDefaults: null, customDefaultsAt: 0, sizeLink: 0, sizeLinkAt: 0
+  };
+  var lCdAt = Number(l.customDefaultsAt) || 0, rCdAt = r ? (Number(r.customDefaultsAt) || 0) : 0;
+  if (r && r.customDefaults && rCdAt > lCdAt){ merged.customDefaults = clone(r.customDefaults); merged.customDefaultsAt = rCdAt; }
+  else if (l.customDefaults){ merged.customDefaults = clone(l.customDefaults); merged.customDefaultsAt = lCdAt; }
+  else if (r && r.customDefaults){ merged.customDefaults = clone(r.customDefaults); merged.customDefaultsAt = rCdAt; }
+  var lSlAt = Number(l.sizeLinkAt) || 0, rSlAt = r ? (Number(r.sizeLinkAt) || 0) : 0;
+  if (rSlAt > lSlAt){ merged.sizeLink = r.sizeLink ? 1 : 0; merged.sizeLinkAt = rSlAt; }
+  else { merged.sizeLink = l.sizeLink ? 1 : 0; merged.sizeLinkAt = lSlAt; }
+  return merged;
+}
+function applySyncDocToState(merged){
+  syncApplying = true;
+  try {
+    var prevCur = state.currentId;
+    state.songs = (merged.songs || []).map(normalizeSong);
+    if (!state.songs.length) state.songs.push(makeSong(uid(), 'table', '# 새 노래\n[Intro]\n' + BAR_TEMPLATE + '\n'));
+    state.folders = (merged.folders || []).map(normalizeSyncFolder).filter(Boolean);
+    var fids = {}; state.folders.forEach(function(f){ fids[f.id] = true; });
+    state.songs.forEach(function(s){ if (s.folderId && !fids[s.folderId]) s.folderId = ''; });
+    if (!state.songs.some(function(s){ return s.id === prevCur; })) state.currentId = state.songs[0].id;
+    syncTomb = { songs: normalizeTombMap(merged.tombstones && merged.tombstones.songs), folders: normalizeTombMap(merged.tombstones && merged.tombstones.folders) };
+    saveSyncTomb();
+    var cdNew = sanitizeSizes(merged.customDefaults);
+    if (cdNew){
+      customDefaultsCache = cdNew; customDefaultsLoaded = true;
+      try { localStorage.setItem(CUSTOM_DEFAULTS_KEY, JSON.stringify(cdNew)); } catch (e) {}
+      window.__customDefaults = clone(cdNew);
+      setCustomDefaultsAt(merged.customDefaultsAt || 0);
+    }
+    var slNew = !!merged.sizeLink;
+    sizeLinkState = slNew;
+    try { localStorage.setItem(SIZE_LINK_KEY, slNew ? '1' : '0'); } catch (e) {}
+    window.__sizeLink = slNew;
+    setSizeLinkAt(merged.sizeLinkAt || 0);
+    sel = null; selectedCells = []; multiAnchor = null; closePop(); resetLyricSelectionState();
+    updateSizeUi(); syncEditor(); renderSongList(); renderPreview(); saveNow();
+  } finally { syncApplying = false; }
+}
+
+function scheduleCloudPush(){
+  if (!syncConfigured() || syncApplying) return;
+  clearTimeout(syncPushTimer);
+  syncPushTimer = setTimeout(function(){ syncPushTimer = null; syncNow({ silent: true }); }, SYNC_PUSH_DELAY);
+}
+function syncScheduleAuto(){
+  if (!syncConfigured() || document.hidden || syncInFlight) return;
+  if (Date.now() - syncLastAutoAt < 1200) return;
+  syncNow({ silent: true });
+}
+function syncNow(opts){
+  opts = opts || {};
+  if (!syncConfigured()){
+    if (!opts.silent){ openSyncModal(); setSyncStatusText('Project URL과 anon public 키를 먼저 입력해 주세요.', 'err'); }
+    return Promise.resolve({ ok: false, skipped: true });
+  }
+  if (syncInFlight){
+    if (!opts.silent) syncQueued = { silent: false };
+    else if (!syncQueued) syncQueued = { silent: true };
+    return syncInFlight;
+  }
+  syncLastAutoAt = Date.now();
+  var run = doSyncNow(opts).catch(function(){ return { ok: false }; }).then(function(res){
+    syncInFlight = null;
+    if (syncQueued){ var q = syncQueued; syncQueued = null; syncNow(q); }
+    return res;
+  });
+  syncInFlight = run;
+  return run;
+}
+async function doSyncNow(opts){
+  opts = opts || {};
+  clearTimeout(syncPushTimer); syncPushTimer = null;
+  var base = syncApiBase();
+  var result = { ok: false, pushed: false, changedLocal: false, pulled: 0 };
+  setSyncUiState('sync', '동기화 중…', '');
+  try {
+    /* 1) 원격 읽기 (자동 Pull) */
+    var res = await fetch(base + '/app_docs?id=eq.' + encodeURIComponent(SYNC_DOC_ID) + '&select=id,data,updated_at', { headers: syncHeaders(), cache: 'no-store' });
+    if (!res.ok) throw new Error(await readSyncError(res));
+    var rows = await res.json();
+    if (!Array.isArray(rows)) rows = [];
+    var row = null;
+    for (var i = 0; i < rows.length; i++) if (rows[i] && rows[i].id === SYNC_DOC_ID){ row = rows[i]; break; }
+    if (!row && rows.length) row = rows[0];
+    var remoteRaw = row ? row.data : null;
+    if (typeof remoteRaw === 'string'){ try { remoteRaw = JSON.parse(remoteRaw); } catch (e){ remoteRaw = null; } }
+    var remoteDoc = normalizeSyncDoc(remoteRaw);
+
+    /* 2) 병합 — 곡 id·폴더 id 별 최신 updatedAt 승리, 삭제는 tombstone 으로 */
+    var localDoc = buildLocalSyncDoc();
+    var merged = mergeSyncDocs(localDoc, remoteDoc);
+    var localCore = syncCoreStr(localDoc);
+    var mergedCore = syncCoreStr(merged);
+    var remoteCore = remoteDoc ? syncCoreStr(remoteDoc) : '';
+    var changedLocal = mergedCore !== localCore;
+    if (changedLocal) applySyncDocToState(merged);
+    result.changedLocal = changedLocal;
+    result.pulled = merged.songs.length;
+
+    /* 3) 병합 결과가 서버와 다르면(서버에 없거나 오래됐으면) Push (upsert) */
+    var needPush = mergedCore !== remoteCore;
+    if (needPush){
+      var payload = clone(merged);
+      payload.savedAt = Date.now();
+      var res2 = await fetch(base + '/app_docs?on_conflict=id', {
+        method: 'POST',
+        headers: Object.assign({}, syncHeaders(), { 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
+        body: JSON.stringify({ id: SYNC_DOC_ID, data: payload, updated_at: Date.now() })
+      });
+      if (!res2.ok) throw new Error(await readSyncError(res2));
+      result.pushed = true;
+    }
+    syncSettings.lastSync = Date.now();
+    saveSyncSettings();
+    setSyncUiState('ok', '마지막 동기화 ' + timeHm(syncSettings.lastSync) + ' · 곡 ' + state.songs.length + '개' + (needPush ? ' · 클라우드에 저장됨' : ' · 이미 최신'), 'ok');
+    result.ok = true;
+    if (!opts.silent) toast('동기화했어요');
+  } catch (err) {
+    var msg = (err && err.message) ? err.message : '알 수 없는 오류';
+    setSyncUiState('err', '동기화 실패: ' + msg + '\n로컬 저장은 그대로 유지돼요.', 'err');
+    result.error = msg;
+    if (!opts.silent) toast('동기화하지 못했어요 · 로컬에는 저장됨');
+  }
+  return result;
+}
+
+function openSyncModal(){
+  var w = $('#syncWrap'); if (!w) return;
+  if ($('#syncUrl')) $('#syncUrl').value = syncSettings.url || '';
+  if ($('#syncKey')) $('#syncKey').value = syncSettings.key || '';
+  if ($('#syncSqlBox')) $('#syncSqlBox').value = SYNC_SQL;
+  if (syncConfigured()){
+    setSyncStatusText(syncSettings.lastSync ? ('연결됨 · 마지막 동기화 ' + new Date(syncSettings.lastSync).toLocaleString('ko-KR')) : '연결 설정이 저장되어 있어요. "지금 동기화"를 누르면 바로 맞춰요.', syncState === 'err' ? 'err' : 'ok');
+  } else {
+    setSyncStatusText('아직 연결하지 않았어요. 지금은 이 브라우저(로컬)에만 저장됩니다.', '');
+  }
+  w.classList.add('open'); w.setAttribute('aria-hidden', 'false');
+}
+function closeSyncModal(){
+  var w = $('#syncWrap'); if (!w) return;
+  w.classList.remove('open'); w.setAttribute('aria-hidden', 'true');
+}
+function readSyncFields(){
+  syncSettings.url = ($('#syncUrl') ? $('#syncUrl').value : '').trim();
+  syncSettings.key = ($('#syncKey') ? $('#syncKey').value : '').trim();
+  saveSyncSettings();
+}
+function syncSaveClick(){
+  readSyncFields();
+  if (!syncConfigured()){
+    setSyncUiState('off', 'Project URL과 anon public 키를 입력해 주세요.', 'err');
+    return Promise.resolve();
+  }
+  return syncNow({ silent: false });
+}
+function syncNowClick(){
+  readSyncFields();
+  if (!syncConfigured()){
+    setSyncStatusText('Project URL과 anon public 키를 먼저 입력해 주세요.', 'err');
+    return Promise.resolve();
+  }
+  return syncNow({ silent: false });
+}
+function disconnectSync(){
+  syncSettings.url = ''; syncSettings.key = ''; syncSettings.lastSync = 0;
+  saveSyncSettings();
+  clearTimeout(syncPushTimer); syncPushTimer = null;
+  if ($('#syncUrl')) $('#syncUrl').value = '';
+  if ($('#syncKey')) $('#syncKey').value = '';
+  setSyncUiState('off', '연결을 해제했어요. 이제 이 브라우저에만 저장되고, 로컬 보관함은 그대로 남아 있어요.', '');
+  toast('동기화 연결을 해제했어요 · 로컬 저장은 그대로');
+}
+function copySyncSql(){
+  var text = SYNC_SQL;
+  var done = function(){ toast('SQL 준비 코드를 복사했어요'); };
+  var fallback = function(){
+    var ta = $('#syncSqlBox'); if (!ta) return;
+    ta.focus(); ta.select();
+    try { document.execCommand('copy'); done(); } catch (e){ toast('SQL 창을 직접 선택해 복사해 주세요'); }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done, fallback);
+  } else fallback();
+}
+
+/* ============================================================
    초기화
    ============================================================ */
 function init(){
+  loadSyncStorage();
   state = loadState();
   if (!state.songs.length) state = defaultState();
   state.songs.forEach(seedHistory);
@@ -5650,7 +6137,11 @@ function init(){
   renderSongList();
   renderPreview();
   saveNow();
+  setSyncUiState((syncConfigured() && syncSettings.lastSync) ? 'ok' : 'off');
   window.__ready = true;
+  if (syncConfigured()) setTimeout(function(){ syncNow({ silent: true }); }, 250);
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden) syncScheduleAuto(); });
+  window.addEventListener('focus', function(){ syncScheduleAuto(); });
 }
 
 /* ============================================================
@@ -5746,7 +6237,23 @@ window.ChordChart = {
   BG_PALETTE: BG_PALETTE,
   TEXT_PALETTE: TEXT_PALETTE,
   SAMPLE_EXCLAIM: SAMPLE_EXCLAIM,
-  SAMPLE_STREET: SAMPLE_STREET
+  SAMPLE_STREET: SAMPLE_STREET,
+  /* ☁️ Supabase 동기화 훅 */
+  syncNow: function(opts){ return syncNow(opts); },
+  openSyncModal: openSyncModal,
+  closeSyncModal: closeSyncModal,
+  syncConfigured: syncConfigured,
+  getSyncSettings: function(){ return { url: syncSettings.url, key: syncSettings.key, lastSync: syncSettings.lastSync }; },
+  getSyncState: function(){ return syncState; },
+  getTombstones: function(){ return clone(syncTomb); },
+  buildLocalSyncDoc: buildLocalSyncDoc,
+  normalizeSyncDoc: normalizeSyncDoc,
+  mergeSyncDocs: mergeSyncDocs,
+  applySyncDocToState: applySyncDocToState,
+  SYNC_SQL: SYNC_SQL,
+  SYNC_DOC_ID: SYNC_DOC_ID,
+  SYNC_PUSH_DELAY: SYNC_PUSH_DELAY,
+  DEFAULT_SAMPLE_AT: DEFAULT_SAMPLE_AT
 };
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
