@@ -59,6 +59,14 @@ kbd{font-family:ui-monospace,Consolas,monospace;font-size:10.5px;background:#fff
 .rb-body{display:flex;align-items:center;gap:4px;white-space:nowrap}
 .ribbon .rb-body > button{padding-left:7px;padding-right:7px}
 .ribbon .rb-key .rb-body > button{padding-left:4px;padding-right:4px}
+/* 글꼴·비율 그룹 — 컨트롤이 늘어도 리본이 2줄을 유지하도록 컴팩트 배치 */
+.rb-sizes{padding-left:4px !important;padding-right:4px !important}
+.rb-sizes .rb-body{gap:2px}
+.rb-sizes .stepper{gap:1px;padding:1px 2px 1px 4px;font-size:10.5px}
+.rb-sizes .stepper b{min-width:16px;font-size:10.5px}
+.rb-sizes .stepper button{width:17px;height:21px;font-size:12px}
+.rb-sizes .rb-body > button{padding-left:4px;padding-right:4px;font-size:11px}
+.rb-sizes .size-link-btn{min-width:22px;padding:0 3px !important;font-size:11px}
 .ribbon .seg button{padding-left:6px;padding-right:6px}
 .ribbon .rb-group{padding-left:6px;padding-right:6px}
 .rb-mini{font-size:11px;color:#64748b;font-weight:700}
@@ -68,6 +76,9 @@ kbd{font-family:ui-monospace,Consolas,monospace;font-size:10.5px;background:#fff
 .stepper{display:inline-flex;align-items:center;gap:3px;background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:1px 3px 1px 7px;font-size:11.5px;color:#475569;font-weight:700}
 .stepper b{min-width:22px;text-align:center;font-size:11.5px;color:#111827;font-variant-numeric:tabular-nums}
 .stepper button{width:22px;height:23px;padding:0;border-radius:6px;font-weight:800;font-size:13px;border-color:transparent;background:#fff}
+.size-link-btn{min-width:26px;height:25px;padding:0 6px;border-radius:8px;font-size:12px;line-height:1;font-weight:800;opacity:.7}
+.size-link-btn[aria-pressed="true"]{background:var(--accent-2);border-color:var(--accent);color:var(--accent);opacity:1;box-shadow:0 0 0 2px rgba(67,56,202,.12)}
+#sizeCard .size-link-row{justify-content:center;margin:2px 0}
 .sw-row{display:inline-flex;gap:4px;align-items:center}
 .sw{width:21px;height:21px;border-radius:6px;border:1px solid #cbd5e1;padding:0;flex:none;cursor:pointer}
 .sw:hover{transform:scale(1.08)}
@@ -150,8 +161,9 @@ body.view-mode #sheetWrap .pages-inner{width:auto;align-items:center}
 /* 보기 모드: JS가 --vm-page-w(폭)를 계산해 넣는다 (자동 맞춤 × 줌 배율) */
 body.view-mode .paper{border:1px solid #e2e6ec;box-shadow:0 12px 40px rgba(16,24,40,.16);width:var(--vm-page-w, 100%);max-width:none}
 body.view-mode .paper svg{user-select:none}
-/* 1장짜리 곡: 내용이 A4를 다 안 채우면 실제 내용(+하단 여백) 비율로 꽉 차게, A4를 채웠으면 A4 비율(210:297) */
-body.view-mode .sheet-page:only-child{aspect-ratio:var(--vm-single-ar, 210 / 297)}
+/* 1장짜리 곡 또는 보기 모드 다중 페이지의 현재 페이지: 내용이 A4를 다 안 채우면 실제 내용(+하단 여백) 비율로 꽉 차게, A4를 채웠으면 A4 비율(210:297) */
+body.view-mode .sheet-page:only-child,
+body.view-mode.view-paged .sheet-page.view-current{aspect-ratio:var(--vm-single-ar, 210 / 297)}
 .pv-hint{font-size:12px;color:#667085;text-align:center;max-width:760px;line-height:1.5}
 
 /* sidebar */
@@ -322,15 +334,18 @@ body.sidebar-open .sb-backdrop{opacity:1;pointer-events:auto}
       </div>
     </div>
 
-    <div class="rb-group">
+    <div class="rb-group rb-sizes">
       <div class="rb-label">글꼴 · 비율</div>
       <div class="rb-body">
         <div class="stepper" data-size="title"><span>제목</span><button data-d="-1" aria-label="제목 크기 줄이기">−</button><b data-val="title">44</b><button data-d="1" aria-label="제목 크기 키우기">+</button></div>
         <div class="stepper" data-size="section"><span>송폼</span><button data-d="-1" aria-label="송폼 크기 줄이기">−</button><b data-val="section">16</b><button data-d="1" aria-label="송폼 크기 키우기">+</button></div>
         <div class="stepper" data-size="code"><span>코드</span><button data-d="-1" aria-label="코드 크기 줄이기">−</button><b data-val="code">21</b><button data-d="1" aria-label="코드 크기 키우기">+</button></div>
+        <button id="btnSizeLinkR" class="size-link-btn" type="button" aria-pressed="false" title="코드·칸크기 비율 연동" aria-label="코드·칸크기 비율 연동">🔗</button>
+        <div class="stepper" data-size="boxSize"><span>칸크기</span><button data-d="-10" aria-label="표 형식 마디 칸크기 줄이기">−</button><b data-val="boxSize">100%</b><button data-d="10" aria-label="표 형식 마디 칸크기 키우기">+</button></div>
         <div class="stepper" data-size="lyric"><span>가사</span><button data-d="-1" aria-label="가사 크기 줄이기">−</button><b data-val="lyric">12.5</b><button data-d="1" aria-label="가사 크기 키우기">+</button></div>
         <div class="stepper" data-size="lineGap"><span>줄간</span><button data-d="-2" aria-label="리드시트 줄 간격 줄이기">−</button><b data-val="lineGap">12</b><button data-d="2" aria-label="리드시트 줄 간격 늘리기">+</button></div>
-        <button id="btnResetSizes" title="사진 기준 기본 비율로 되돌리기">기본 비율</button>
+        <button id="btnSaveDefaultSizes" title="현재 곡의 글자 크기·줄간·칸크기를 새 곡 기본값으로 저장">기본값 저장</button>
+        <button id="btnResetSizes" title="저장한 기본 비율로 되돌리기">기본 비율</button>
       </div>
     </div>
 
@@ -443,13 +458,15 @@ body.sidebar-open .sb-backdrop{opacity:1;pointer-events:auto}
     </div>
 
     <div class="card" id="sizeCard">
-      <div class="card-h"><span>🔠 글자 크기</span><button id="btnResetSizes2" style="font-size:11.5px;padding:4px 8px">기본 비율로</button></div>
+      <div class="card-h"><span>🔠 글자 크기</span><span style="display:inline-flex;gap:4px"><button id="btnSaveDefaultSizes2" style="font-size:11.5px;padding:4px 8px" title="현재 곡의 글자 크기·줄간·칸크기를 새 곡 기본값으로 저장">기본값 저장</button><button id="btnResetSizes2" style="font-size:11.5px;padding:4px 8px" title="저장한 기본 비율로 되돌리기">기본 비율로</button></span></div>
       <div class="field"><label for="rngTitle">제목</label><input type="range" id="rngTitle" min="28" max="64" step="1"><span class="slider-val" id="valTitle">44px</span></div>
       <div class="field"><label for="rngSection">송폼</label><input type="range" id="rngSection" min="11" max="24" step="1"><span class="slider-val" id="valSection">16px</span></div>
       <div class="field"><label for="rngCode">코드</label><input type="range" id="rngCode" min="14" max="32" step="1"><span class="slider-val" id="valCode">21px</span></div>
+      <div class="field size-link-row"><button id="btnSizeLink" class="size-link-btn" type="button" aria-pressed="false" title="코드·칸크기 비율 연동" aria-label="코드·칸크기 비율 연동">🔗 비율 연동</button></div>
+      <div class="field"><label for="rngBoxSize">칸크기</label><input type="range" id="rngBoxSize" min="80" max="160" step="1"><span class="slider-val" id="valBoxSize">100%</span></div>
       <div class="field"><label for="rngLyric">가사</label><input type="range" id="rngLyric" min="9" max="20" step="0.5"><span class="slider-val" id="valLyric">12.5px</span></div>
       <div class="field"><label for="rngLineGap">줄 간격</label><input type="range" id="rngLineGap" min="0" max="60" step="2"><span class="slider-val" id="valLineGap">+12px</span></div>
-      <div class="hint" style="margin-top:4px">기본값은 ‘외쳐 사랑을!’ 시트 비율 기준(제목 44 · 송폼 16 · 코드 21 · 가사 12.5)에 리드시트 <b>줄 간격 +12px</b>이에요. 줄 간격은 리드시트 줄 사이·가사 줄 사이·송폼 사이에 더해져요.</div>
+      <div class="hint" style="margin-top:4px">기본값은 ‘외쳐 사랑을!’ 시트 비율 기준(제목 44 · 송폼 16 · 코드 21 · 가사 12.5)에 리드시트 <b>줄 간격 +12px</b>, 표 형식 <b>칸크기 100%</b>예요. 줄 간격은 리드시트 줄 사이·가사 줄 사이·송폼 사이에 더해지고, 칸크기는 코드 글자 크기와 별개로 표 형식 마디 칸의 높이만 바꿔요.</div>
     </div>
 
     <div class="card" id="tipCard">
@@ -552,8 +569,10 @@ var SHEET_W = 900;
 var PAGE_H = 1273;         // A4 세로 비율 (210×297mm) — W=900 기준
 var PAGE_BOTTOM = 40;      // 페이지 아래 내용 여백
 var BEAT_SEP = '\t';      // 가사 마디 내부 4박 구분자 (타이핑과 겹치지 않는 내부용)
-var DEFAULT_SIZES = Object.freeze({ title: 44, section: 16, code: 21, lyric: 12.5, lineGap: 12 });
-var SIZE_LIMITS = { title:[28,64,1], section:[11,24,1], code:[14,32,1], lyric:[9,20,0.5], lineGap:[0,60,2] };
+var DEFAULT_SIZES = Object.freeze({ title: 44, section: 16, code: 21, lyric: 12.5, lineGap: 12, boxSize: 100 });
+var SIZE_LIMITS = { title:[28,64,1], section:[11,24,1], code:[14,32,1], lyric:[9,20,0.5], lineGap:[0,60,2], boxSize:[80,160,10] };
+var CUSTOM_DEFAULTS_KEY = 'chordChartStudio.customDefaults.v1';
+var SIZE_LINK_KEY = 'chordChartStudio.sizeLink.v1';
 var BAR_TEMPLATE = ' |  |  | ';        // 파이프 3개 → 4마디 슬롯
 var FONT_STACK = 'Pretendard, "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
 var FONT_STACK_ATTR = "Pretendard, 'Noto Sans KR', 'Noto Sans CJK KR', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif";
@@ -1165,11 +1184,47 @@ function lyricDisplayBars(row, verse, nBars){
   return out;
 }
 function lineGapOf(Z){ return Math.max(0, Math.min(60, Number(Z && Z.lineGap) || 0)); }
+var customDefaultsCache = null, customDefaultsLoaded = false;
+function sanitizeSizes(raw){
+  if (!raw || typeof raw !== 'object') return null;
+  var out = {}, k, any = false;
+  for (k in DEFAULT_SIZES){
+    if (typeof raw[k] === 'number' && isFinite(raw[k])){
+      var lim = SIZE_LIMITS[k];
+      var v = clamp(raw[k], lim[0], lim[1]);
+      out[k] = Math.round(v * 10) / 10;
+      any = true;
+    }
+  }
+  if (!any) return null;
+  for (k in DEFAULT_SIZES) if (typeof out[k] !== 'number') out[k] = DEFAULT_SIZES[k];
+  return out;
+}
+function getCustomDefaults(){
+  if (!customDefaultsLoaded){
+    customDefaultsLoaded = true;
+    try {
+      var raw = localStorage.getItem(CUSTOM_DEFAULTS_KEY);
+      if (raw){ var s = sanitizeSizes(JSON.parse(raw)); if (s) customDefaultsCache = s; }
+    } catch (e) {}
+  }
+  return customDefaultsCache;
+}
+function hasCustomDefaults(){ return !!getCustomDefaults(); }
+function getDefaultSizes(){
+  var c = getCustomDefaults();
+  return c ? clone(c) : clone(DEFAULT_SIZES);
+}
 function getSizes(song){
-  var z = {}, k;
-  for (k in DEFAULT_SIZES) z[k] = DEFAULT_SIZES[k];
+  var z = {}, k, base = getDefaultSizes();
+  for (k in DEFAULT_SIZES) z[k] = base[k];
   if (song && song.sizes) for (k in DEFAULT_SIZES) if (typeof song.sizes[k] === 'number' && isFinite(song.sizes[k])) z[k] = song.sizes[k];
   return z;
+}
+function boxScaleOf(Z){
+  var v = Number(Z && Z.boxSize);
+  if (!isFinite(v) || v <= 0) v = DEFAULT_SIZES.boxSize;
+  return Math.max(0.4, Math.min(2.5, v / 100));
 }
 function cellOf(song, key){ return (song && song.cells && song.cells[key]) || {}; }
 // 마디(bar) 안의 한 코드 토큰에 걸리는 부분 글자색 구간을 토큰 로컬 좌표로 잘라 반환
@@ -1279,12 +1334,14 @@ function finalizePages(pages, W, singleEndH){
   var single = pages.length === 1;
   pages.forEach(function(pg, i){
     pg.W = W;
-    pg.H = single ? singleEndH(pg) : PAGE_H;
+    var endH = Math.round(singleEndH(pg));
+    pg.contentH = endH;              // 이 페이지의 실제 내용 높이 (다중 페이지 보기 모드 페이지별 맞춤용)
+    pg.H = single ? endH : PAGE_H;
     pg.pageIndex = i;
     pg.pageCount = pages.length;
     pg.hits.forEach(function(h){ h.page = i; });
   });
-  return { W:W, H:pages[0].H, ops:pages[0].ops, hits:pages[0].hits, pages:pages };
+  return { W:W, H:pages[0].H, ops:pages[0].ops, hits:pages[0].hits, contentH:pages[0].contentH, pages:pages };
 }
 
 /* ---------- 표 형식 (외쳐 사랑을! 스타일) ---------- */
@@ -1328,9 +1385,17 @@ function buildTable(song, P, Z){
   }
   y += 8; 
 
-  var baseH = Math.round(codeS * 1.45 + 16);
+  // 표 형식 마디 칸 높이 — 코드 글자 크기(codeS)와 분리해 boxSize(칸크기 %)로만 조절.
+  // 100% 기준값 46은 기존 기본 코드(21px)에서 쓰던 Math.round(21*1.45+16)=46과 정확히 같다.
+  var TABLE_BOX_BASE_H = 46;
+  var TABLE_BOX_LYRIC_OVERHEAD = 18;   // 100% 기준 칸 높이 - 코드 영역 높이(28) = 18
+  var boxScale = boxScaleOf(Z);
+  var boxH = Math.max(24, Math.round(TABLE_BOX_BASE_H * boxScale));
   var lyStep = Math.round(lyS * 1.3 + 3);
-  var codeBaseWithLy = 7 + Math.round(codeS * 1.02);
+  var tableCellH = function(nLy){
+    if (!nLy) return boxH;
+    return boxH + 8 + lyS + (nLy - 1) * lyStep + 6 - TABLE_BOX_LYRIC_OVERHEAD;
+  };
   var labelH = function(){ return Math.round(secS * 1.3) + 5; };
 
   P.sections.forEach(function(sec, si){
@@ -1339,7 +1404,7 @@ function buildTable(song, P, Z){
     if (rows.length){
       var ly0 = (song.showLyricsInTable && rows[0].lyrics && rows[0].lyrics.length) ? rows[0].lyrics : [];
       var nLy0 = ly0.length;
-      firstCellH = nLy0 ? (codeBaseWithLy + 8 + lyS + (nLy0 - 1) * lyStep + 6) : baseH;
+      firstCellH = tableCellH(nLy0);
     }
     var firstLine = rows.length ? rows[0].lineIndex : sec.lineIndex;
     var needTop = (sec.label ? labelH() : 0) + (firstCellH == null ? 0 : firstCellH);
@@ -1353,7 +1418,7 @@ function buildTable(song, P, Z){
       var chunks = chunkBars(row.bars, 4);
       var ly = (song.showLyricsInTable && row.lyrics && row.lyrics.length) ? row.lyrics : [];
       var nLy = ly.length;
-      var cellH = nLy ? (codeBaseWithLy + 8 + lyS + (nLy - 1) * lyStep + 6) : baseH;
+      var cellH = tableCellH(nLy);
       chunks.forEach(function(chunk, ci){
         var isFirstChunkOfSection = (ri === 0 && ci === 0);
         if (!isFirstChunkOfSection){
@@ -1371,12 +1436,22 @@ function buildTable(song, P, Z){
           var c = cells[key] || {};
           var descBase = (sec.label || '송폼') + ' · ' + (ri + 1) + '번째 줄 ' + (bi + 1) + '번째 마디';
           ops.push({ t:'rect', x:x, y:y, w:w, h:cellH, fill:c.bg || '#ffffff', stroke:'#1f2937', sw:1.3 });
-          var codeAreaH = nLy ? Math.min(cellH - 4, codeBaseWithLy + 7) : Math.max(24, cellH - 4);
+          var lyricBlockH = nLy ? (8 + lyS + (nLy - 1) * lyStep + 6) : 0;
+          var codeAreaForLy = Math.max(18, cellH - lyricBlockH);
+          var codeAreaH = nLy ? Math.min(cellH - 4, codeAreaForLy + 7) : Math.max(24, cellH - 4);
           hits.push({ kind:'cell', key:key, desc:descBase, x:x, y:y, w:w, h:cellH, fontSize:codeS, weight:700,
             editRect:{ x:x + 2, y:y + 2, w:w - 4, h:Math.max(24, codeAreaH) } });
           var padL = 13, padR = 13;
           var innerX = x + padL, innerW = Math.max(10, w - padL - padR);
-          var codeBaseY = nLy ? (y + codeBaseWithLy) : (y + cellH / 2 + codeS * 0.36);
+          var codeBaseY;
+          if (nLy){
+            codeBaseY = y + codeAreaForLy;
+          } else {
+            // 코드 글자 크기와 무관하게 칸 높이 안에서 세로 중앙 정렬(글자가 칸을 넘으면 안쪽으로 클램프)
+            var rawBaseY = y + cellH / 2 + codeS * 0.36;
+            var topLim = y + 2 + codeS * 0.8, botLim = y + cellH - 3 - codeS * 0.22;
+            codeBaseY = (topLim > botLim) ? (y + (cellH + codeS * 0.7) / 2) : Math.max(topLim, Math.min(botLim, rawBaseY));
+          }
           var chords = bar.chords;
           var lay = layoutBarChords(chords, innerX, innerW, codeS);
           var put = function(ti, tx, fitW){
@@ -1407,7 +1482,7 @@ function buildTable(song, P, Z){
             for (var k = 0; k < nLy; k++){
               var lt = lyricBarText(ly, k, bi, row.bars.length);
               if (!lt) continue;
-              var lyBase = y + codeBaseWithLy + 8 + lyS + k * lyStep;
+              var lyBase = y + codeAreaForLy + 8 + lyS + k * lyStep;
               var off = lyricOffsetOf(song, lyricOffsetKey(si, ri, k, bi));
               var runs = lyricBeatRuns(lt, x + padL + off, w - padL * 2);
               for (var rj = 0; rj < runs.length; rj++){
@@ -1861,7 +1936,7 @@ var toastTimer = null;
 var confirmResolve = null;
 
 function makeSong(id, mode, text){
-  return { id:id, mode:mode, editMode:'code', text:text, cells:{}, textColors:{}, lyricOffsets:{}, sizes: clone(DEFAULT_SIZES), accidental:'#', shift:0, capo:'',
+  return { id:id, mode:mode, editMode:'code', text:text, cells:{}, textColors:{}, lyricOffsets:{}, sizes: getDefaultSizes(), accidental:'#', shift:0, capo:'',
            showForm:true, showTime:true, showLyricsInTable:false, folderId:'', favorite:false, updatedAt: Date.now() };
 }
 function capoOf(song){ return String((song && song.capo != null) ? song.capo : '').replace(/\r?\n/g, ' ').trim(); }
@@ -2951,6 +3026,11 @@ function updateSizeUi(){
   var rg = $('#rngLineGap'); if (rg) rg.value = z.lineGap;
   var vg = $('#valLineGap'); if (vg) vg.textContent = '+' + z.lineGap + 'px';
   var bg = document.querySelector('.stepper[data-val="lineGap"] b'); if (bg) bg.textContent = z.lineGap;
+  var rs = $('#rngBoxSize'); if (rs) rs.value = z.boxSize;
+  var vs = $('#valBoxSize'); if (vs) vs.textContent = (Math.round(z.boxSize * 10) / 10) + '%';
+  var bs = document.querySelector('.stepper[data-val="boxSize"] b'); if (bs) bs.textContent = (Math.round(z.boxSize * 10) / 10) + '%';
+  var linked = getSizeLink();
+  $$('.size-link-btn').forEach(function(b){ b.setAttribute('aria-pressed', linked ? 'true' : 'false'); });
   $('#btnAccToggle').textContent = (song.accidental === 'b' ? '♭' : '♯') + ' 표기';
   var sh = song.shift || 0;
   $('#keyNow').textContent = sh === 0 ? '원키' : (sh > 0 ? '+' + sh : String(sh));
@@ -3461,16 +3541,71 @@ function toggleCapo(){
   toast('카포 표시를 껐어요');
   return true;
 }
+var sizeLinkState = null;
+function getSizeLink(){
+  if (sizeLinkState === null){
+    try { sizeLinkState = localStorage.getItem(SIZE_LINK_KEY) === '1'; } catch (e){ sizeLinkState = false; }
+  }
+  return !!sizeLinkState;
+}
+function setSizeLink(on){
+  sizeLinkState = !!on;
+  try { localStorage.setItem(SIZE_LINK_KEY, sizeLinkState ? '1' : '0'); } catch (e){}
+  window.__sizeLink = sizeLinkState;
+  updateSizeUi();
+  toast(sizeLinkState ? '코드·칸크기 비율 연동을 켰어요' : '코드·칸크기 비율 연동을 껐어요');
+  return sizeLinkState;
+}
+function toggleSizeLink(){ return setSizeLink(!getSizeLink()); }
+function setSizeValue(key, rawVal, histTag){
+  var song = cur(); if (!song) return false;
+  var lim = SIZE_LIMITS[key], z = getSizes(song);
+  var v = clamp(Math.round(rawVal * 10) / 10, lim[0], lim[1]);
+  if (getSizeLink() && (key === 'code' || key === 'boxSize')){
+    // 켜져 있으면 현재 code : boxSize 비율을 유지한 채 둘을 함께 키우거나 줄인다.
+    var c0 = z.code, b0 = z.boxSize;
+    if (key === 'code'){
+      z.code = v;
+      if (c0 > 0) z.boxSize = clamp(Math.round(b0 * v / c0 * 10) / 10, SIZE_LIMITS.boxSize[0], SIZE_LIMITS.boxSize[1]);
+    } else {
+      z.boxSize = v;
+      if (b0 > 0) z.code = clamp(Math.round(c0 * v / b0 * 10) / 10, SIZE_LIMITS.code[0], SIZE_LIMITS.code[1]);
+    }
+  } else {
+    z[key] = v;
+  }
+  song.sizes = z; song.updatedAt = Date.now();
+  updateSizeUi(); renderPreview(); saveSoon();
+  historyCommit(histTag || ('size:' + key));
+  return true;
+}
 function stepSize(key, delta){
   var song = cur(), lim = SIZE_LIMITS[key], z = getSizes(song);
+  if (getSizeLink() && (key === 'code' || key === 'boxSize')){
+    var curV = z[key];
+    var nv = clamp(Math.round((curV + delta) * 10) / 10, lim[0], lim[1]);
+    if (nv === curV) return false;
+    return setSizeValue(key, nv, 'size:' + key);
+  }
   var v = clamp(Math.round((z[key] + delta) * 10) / 10, lim[0], lim[1]);
   song.sizes = z; song.sizes[key] = v; song.updatedAt = Date.now();
   updateSizeUi(); renderPreview(); saveSoon();
   historyCommit('size:' + key);
+  return true;
+}
+function saveDefaultSizes(){
+  var song = cur(); if (!song) return false;
+  customDefaultsCache = sanitizeSizes(getSizes(song)) || clone(DEFAULT_SIZES);
+  customDefaultsLoaded = true;
+  try { localStorage.setItem(CUSTOM_DEFAULTS_KEY, JSON.stringify(customDefaultsCache)); } catch (e){}
+  window.__customDefaults = clone(customDefaultsCache);
+  updateSizeUi();
+  toast('현재 비율을 기본값으로 저장했어요');
+  return true;
 }
 function resetSizes(){
   var song = cur();
-  song.sizes = clone(DEFAULT_SIZES); song.updatedAt = Date.now();
+  song.sizes = getDefaultSizes(); song.updatedAt = Date.now();
   updateSizeUi(); renderPreview(); saveNow();
   historyCommit(null);
   toast('기본 비율로 되돌렸어요');
@@ -3517,6 +3652,8 @@ function exportJson(){
   var data = { app:'chord-chart-studio', version:2, exportedAt:new Date().toISOString(),
     folders: state.folders,
     songs: state.songs.map(function(s){ return Object.assign({}, s, { favorite: !!s.favorite, folderId: s.folderId || '', updatedAt: s.updatedAt || 0 }); }) };
+  var cd = getCustomDefaults();
+  if (cd) data.customDefaults = clone(cd);
   var blob = new Blob([JSON.stringify(data, null, 2)], { type:'application/json' });
   var d = new Date();
   var dt = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
@@ -3539,6 +3676,7 @@ function importJsonFile(file){
     if (!arr || !arr.length){ toast('가져올 곡이 없어요'); return; }
     var incoming = arr.filter(function(s){ return s && typeof s.text === 'string'; }).map(normalizeSong);
     if (!incoming.length){ toast('가져올 곡이 없어요'); return; }
+    var inDefaults = (!Array.isArray(data) && data && data.customDefaults) ? sanitizeSizes(data.customDefaults) : null;
     var validFolders = inFolders.filter(function(f){ return f && typeof f.id === 'string' && typeof f.name === 'string'; });
     showConfirm({ title:'JSON 복원', message:'곡 ' + incoming.length + '개' + (validFolders.length ? ' · 폴더 ' + validFolders.length + '개' : '') + '를 불러올까요?\n같은 곡은 새 항목으로 추가돼요.', ok:'불러오기', cancel:'취소' })
     .then(function(ok){
@@ -3561,6 +3699,11 @@ function importJsonFile(file){
         if (existing[s.id]) s.id = uid();
         existing[s.id] = true; state.songs.push(s);
       });
+      if (inDefaults){
+        customDefaultsCache = inDefaults; customDefaultsLoaded = true;
+        try { localStorage.setItem(CUSTOM_DEFAULTS_KEY, JSON.stringify(inDefaults)); } catch (e){}
+        window.__customDefaults = clone(inDefaults);
+      }
       state.currentId = incoming[0].id; sel = null; selectedCells = []; multiAnchor = null; closePop(); resetLyricSelectionState();
       syncEditor(); renderSongList(); renderPreview(); saveNow();
       if (window.innerWidth <= 760) setSidebar(false);
@@ -3996,20 +4139,21 @@ function viewFitMetrics(){
   var vh = window.innerHeight || root.clientHeight || 900;
   var availH = Math.max(160, vh - VIEW_WORK_PAD_T - VIEW_WORK_PAD_B);
   var availW = Math.max(160, vw - VIEW_SIDE_PAD);
-  var single = (pageModels.length === 1);
+  // 1장이든 다중 페이지든 지금 보고 있는 페이지의 실제 내용 높이를 기준으로 맞춘다.
+  var pageCount = pageModels.length || 1;
+  var pi = Math.max(0, Math.min(pageCount - 1, viewPageIdx || 0));
+  var curPage = pageModels[pi] || pageModels[0] || null;
   var contentH = PAGE_H, boxH = PAGE_H, mode = 'a4';
-  if (single){
-    var h = (pageModels[0] && pageModels[0].H) ? pageModels[0].H : PAGE_H;
-    if (h < PAGE_H - VIEW_SINGLE_FULL_SLACK){
-      contentH = h;
-      boxH = Math.min(PAGE_H, h + VIEW_SINGLE_BOTTOM_PAD);
-      mode = 'content';
-    }
+  var h = curPage ? ((typeof curPage.contentH === 'number' && isFinite(curPage.contentH)) ? curPage.contentH : (curPage.H || PAGE_H)) : PAGE_H;
+  if (h < PAGE_H - VIEW_SINGLE_FULL_SLACK){
+    contentH = h;
+    boxH = Math.min(PAGE_H, h + VIEW_SINGLE_BOTTOM_PAD);
+    mode = 'content';
   }
   var baseW = Math.floor(availH * SHEET_W / boxH);
   if (baseW > availW) baseW = Math.floor(availW);
   if (baseW < 120) baseW = 120;
-  return { vw:vw, vh:vh, availH:availH, availW:availW, baseW:baseW, contentH:contentH, boxH:boxH, mode:mode };
+  return { vw:vw, vh:vh, availH:availH, availW:availW, baseW:baseW, contentH:contentH, boxH:boxH, mode:mode, pageIdx:pi, pageCount:pageCount };
 }
 function updateViewZoomUi(){
   var lbl = $('#btnViewZoomReset'); if (!lbl) return;
@@ -4029,7 +4173,7 @@ function layoutViewMode(){
   root.style.setProperty('--vm-page-w', w + 'px');
   window.__vmPageW = w;
   window.__vmBaseW = m.baseW;
-  window.__vmFit = { mode:m.mode, contentH:m.contentH, boxH:m.boxH, baseW:m.baseW, zoom:viewZoom, w:w };
+  window.__vmFit = { mode:m.mode, contentH:m.contentH, boxH:m.boxH, baseW:m.baseW, zoom:viewZoom, w:w, pageIdx:m.pageIdx, pageCount:m.pageCount };
   updateViewZoomUi();
 }
 function setViewZoom(z){
@@ -4082,7 +4226,8 @@ function setViewPage(idx){
   var changed = ni !== viewPageIdx;
   viewPageIdx = ni;
   applyViewPage();
-  var ws = $('#workspace'); if (ws) ws.scrollTop = 0;   // 새 페이지가 화면 맨 위에서 A4 전체로 보이도록
+  layoutViewMode();                                  // 새 페이지의 실제 내용 높이에 맞춰 비율·크기 즉시 재계산
+  var ws = $('#workspace'); if (ws) ws.scrollTop = 0;   // 새 페이지가 화면 맨 위부터 보이도록
   window.__viewPageChange = { idx:viewPageIdx, n:n, changed:changed };
   return true;
 }
@@ -4912,15 +5057,13 @@ function bindEvents(){
   });
   $('#btnResetSizes').addEventListener('click', resetSizes);
   $('#btnResetSizes2').addEventListener('click', resetSizes);
+  ['#btnSaveDefaultSizes', '#btnSaveDefaultSizes2'].forEach(function(id){ var b = $(id); if (b) b.addEventListener('click', saveDefaultSizes); });
+  ['#btnSizeLink', '#btnSizeLinkR'].forEach(function(id){ var b = $(id); if (b) b.addEventListener('click', toggleSizeLink); });
 
   // 사이드바 슬라이더
-  [['rngTitle','title'],['rngSection','section'],['rngCode','code'],['rngLyric','lyric'],['rngLineGap','lineGap']].forEach(function(pair){
+  [['rngTitle','title'],['rngSection','section'],['rngCode','code'],['rngLyric','lyric'],['rngLineGap','lineGap'],['rngBoxSize','boxSize']].forEach(function(pair){
     $( '#' + pair[0] ).addEventListener('input', function(e){
-      var song = cur(), z = getSizes(song);
-      z[pair[1]] = parseFloat(e.target.value);
-      song.sizes = z; song.updatedAt = Date.now();
-      updateSizeUi(); renderPreview(); saveSoon();
-      historyCommit('size:' + pair[1]);
+      setSizeValue(pair[1], parseFloat(e.target.value), 'size:' + pair[1]);
     });
   });
 
@@ -5594,6 +5737,11 @@ window.ChordChart = {
   clearSelectedCells: deleteSelectedCells,
   toPngDataUrl: async function(scale){ var cv = await renderCanvas(buildSheet(cur()), scale || 2); return cv.toDataURL('image/png'); },
   DEFAULT_SIZES: DEFAULT_SIZES,
+  getDefaultSizes: getDefaultSizes,
+  saveDefaultSizes: saveDefaultSizes,
+  getSizeLink: getSizeLink,
+  setSizeLink: setSizeLink,
+  boxScaleOf: boxScaleOf,
   BAR_TEMPLATE: BAR_TEMPLATE,
   BG_PALETTE: BG_PALETTE,
   TEXT_PALETTE: TEXT_PALETTE,
