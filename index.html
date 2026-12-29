@@ -827,8 +827,9 @@ function convertCodeInlineValue(v){
 }
 /* 물리 키 위치(e.code) → 두벌식/US 영문 키 문자.
    한국어 IME가 켜져 있으면 keydown의 e.key는 'Process', keyCode는 229라 키 값을 알 수 없다.
-   자판 언어와 무관한 물리 키(e.code, 두벌식 = US QWERTY 배열)로 영문 키를 읽어
-   IME 조합이 시작되기 전에(keydown preventDefault) 누르는 그 순간 바로 영문으로 치환한다. */
+   자판 언어와 무관한 물리 키(e.code, 두벌식 = US QWERTY 배열)로 영문 키를 읽는다.
+   ※ 편집창이 열린 뒤에는 keydown에서 문자를 직접 넣지 않는다(중복 입력 방지 — 변환은 input/compositionend의 값 치환 한 경로만).
+     선택된 마디에서 인라인 편집을 "여는 첫 글자" 1개를 정할 때만 쓴다. */
 var CODE_PHYS_KEY = {
   Backslash:'\\', Slash:'/', Comma:',', Period:'.', Minus:'-', Equal:'=', BracketLeft:'[', BracketRight:']',
   Semicolon:';', Quote:"'", Backquote:'`', Space:' ',
@@ -3169,19 +3170,6 @@ function convertTextareaCodeLines(raw){
   });
   return changed ? out.join('\n') : raw;
 }
-// 텍스트 에디터에서 지금 커서가 있는 줄이 코드 줄(마디 구분자 포함)인지 돌려준다.
-// 이 줄에서는 누르는 순간 영문으로 바꾸고, 제목·송폼·가사·메타 줄은 한국어 IME를 그대로 둔다.
-function textareaCodeLineAt(ta){
-  var val = ta.value, s = ta.selectionStart;
-  if (s == null) return null;
-  var lineStart = val.lastIndexOf('\n', s - 1) + 1;
-  var lineEnd = val.indexOf('\n', s); if (lineEnd === -1) lineEnd = val.length;
-  var line = val.slice(lineStart, lineEnd);
-  if (!line || !line.trim()) return null;
-  if (!/[|\\,\/#]/.test(line)) return null;
-  if (classifyLine(line).kind !== 'code') return null;
-  return { lineStart:lineStart, lineEnd:lineEnd, line:line };
-}
 // raw의 pos까지를 변환했을 때의 길이(줄바꿈 1자 포함) — 변환 후 커서 위치 계산용
 function textareaConvertedCaret(raw, pos){
   var fullLines = String(raw).split('\n');
@@ -4614,7 +4602,9 @@ function finishInlineEdit(mode){
   // 코드 인라인 입력창에 아직 한글이 남아 있으면(조합 종료 전 blur 등) 영문으로 변환해 저장
   var finalVal = input.value;
   if (mode !== 'cancel' && st.target && st.target.kind === 'code'){
-    finalVal = convertCodeInlineValue(finalVal);
+    // 여는 키의 잔여 IME 조각이 아직 조합 중인 채로 blur되면 그 조각은 버리고 여는 값만 저장한다
+    if (st.imeOpenGuard && st.imeOpenGuardComposing) finalVal = String(st.imeOpenGuardValue == null ? '' : st.imeOpenGuardValue);
+    else finalVal = convertCodeInlineValue(finalVal);
     if (finalVal !== input.value) input.value = finalVal;
   }
   // 빈 가사 칸에서 아무것도 입력하지 않았으면 빈 > 줄을 만들지 않고 원문 그대로 유지
@@ -4663,13 +4653,16 @@ function openInlineEdit(target, opts){
   }
   input.value = val;
   sheetWrap.appendChild(input);
-  inlineState = { target:target, hit:hit, songId:song.id, originalText:song.text, originalValue:val, originalCapo:(opts.prevCapo !== undefined ? String(opts.prevCapo) : (song.capo == null ? '' : String(song.capo))), input:input, composing:false, deferredBlur:false, codeIme:null };
+  inlineState = { target:target, hit:hit, songId:song.id, originalText:song.text, originalValue:val, originalCapo:(opts.prevCapo !== undefined ? String(opts.prevCapo) : (song.capo == null ? '' : String(song.capo))), input:input, composing:false, deferredBlur:false, imeOpenGuard:!!opts.guardOpeningIme, imeOpenGuardValue:val, imeOpenGuardComposing:false };
   positionInlineEdit();
   window.__inline = { kind:target.kind, key:target.key, si:target.si, ri:target.ri, bi:target.bi, verse:target.verse, beat:(target.beat || 0) };
   if (opts.value != null) applyInlineAndRefresh(target, val, song.text);
-  // 코드 인라인 입력창: 누르는 그 순간 두벌식 영문으로 즉시 치환한다.
-  //  ① 실제 키보드: handleInlineKeydown이 물리 키(e.code)를 조합 시작 전에 가로채 바로 영문을 넣는다(preventDefault).
-  //  ② 조합이 먼저 시작된 경우(소프트 키보드 등): 조합 내용을 자모 단위로 추적해 조합 중에도 곧바로 영문으로 바꾼다.
+  // 코드 인라인 입력창: 한글 두벌식 자판 → 영문 키 자동 변환.
+  //   변환은 "지금 입력칸에 들어 있는 값(input.value) 자체를 정규화"하는 단 한 경로로만 한다 — keydown에서 문자를 직접 넣지 않는다.
+  //   · IME 조합 중(compositionstart~compositionend)에는 값을 건드리지 않는다:
+  //     Windows Chrome에서 조합 중 value를 바꾸면 조합이 깨지거나 글자가 지워지는 버그가 있어(Chromium issue 427502263 등)
+  //     조합이 끝난 뒤(compositionend)·조합 중이 아닌 input에서 현재 값 전체를 한글 자판 → 영문으로 치환한다.
+  //   · 변환은 멱등(이미 영문이면 그대로)이라 commit input이 다시 와도 몇 번을 처리하든 중복이 생기지 않는다.
   function convertCodeInlineNow(){
     var oldV = input.value;
     var cOld = (input.selectionStart == null) ? oldV.length : input.selectionStart;
@@ -4681,72 +4674,45 @@ function openInlineEdit(target, opts){
       try { input.setSelectionRange(nc, nc); } catch (errF) {}
     }
   }
-  // ② IME 조합 추적: 조합이 시작된 위치·원래 값·지금까지 조합된 영문 키를 기억한다.
-  function codeImeInit(){
-    var v = String(input.value == null ? '' : input.value);
-    var s = (input.selectionStart == null) ? v.length : input.selectionStart;
-    var en = (input.selectionEnd == null) ? v.length : input.selectionEnd;
-    return { pos:s, end:Math.max(s, en), base:v, prevRaw:null, prevKeys:'', inserted:'', active:true };
-  }
-  function codeImeApply(){
+  // 선택된 마디에서 바로 타이핑해 인라인 편집을 연 경우: 첫 글자는 openInlineEdit(opts.value)로 이미 1번 넣었다.
+  // 같은 물리 키의 IME 조각이 새 입력창에 한 번 더 들어오면(실제 Windows IME) 버린다 → 첫 글자가 두 번 들어가지 않는다.
+  var imeGuardTimer = null;
+  function clearImeOpenGuard(){
     if (!inlineState || inlineState.input !== input) return;
-    var ime = inlineState.codeIme;
-    if (!ime) return;
-    var raw = ime.base.slice(0, ime.pos) + ime.inserted + ime.base.slice(ime.end);
-    var nv = convertCodeInlineValue(raw);
-    var nc = convertCodeInlineValue(ime.base.slice(0, ime.pos) + ime.inserted).length;
-    if (input.value !== nv) input.value = nv;
-    try { input.setSelectionRange(nc, nc); } catch (errS) {}
+    inlineState.imeOpenGuard = false;
+    inlineState.imeOpenGuardComposing = false;
+    if (imeGuardTimer){ clearTimeout(imeGuardTimer); imeGuardTimer = null; }
   }
-  // 조합 문자열(예: ㅁ → 므 → 한)을 두벌식 키 순서로 바꿔, 늘어난/줄어든 키만큼 inserted를 갱신한다.
-  function codeImeFeed(data){
+  function restoreImeOpenGuardValue(){
     if (!inlineState || inlineState.input !== input) return;
-    var ime = inlineState.codeIme;
-    if (!ime || !ime.active) ime = inlineState.codeIme = codeImeInit();
-    var rawData = String(data == null ? '' : data);
-    if (rawData !== ime.prevRaw){
-      var keys = hangulToTwoSetKey(rawData);
-      var prev = ime.prevKeys || '';
-      if (keys !== prev){
-        var common = 0;
-        while (common < keys.length && common < prev.length && keys.charAt(common) === prev.charAt(common)) common++;
-        if (common > 0 || keys.length === 0 || prev.length === 0){
-          ime.inserted = ime.inserted.slice(0, Math.max(0, ime.inserted.length - (prev.length - common))) + keys.slice(common);
-          ime.prevKeys = keys;
-        } else if (prev.slice(-keys.length) === keys){
-          // 조합 전체가 아니라 새로 누른 키 조각만 다시 온 input 이벤트 → 이미 반영됨
-        } else {
-          ime.inserted = ime.inserted.slice(0, Math.max(0, ime.inserted.length - prev.length)) + keys;
-          ime.prevKeys = keys;
-        }
-      }
-      ime.prevRaw = rawData;
-    }
-    codeImeApply();
+    var keep = String(inlineState.imeOpenGuardValue == null ? '' : inlineState.imeOpenGuardValue);
+    if (input.value !== keep) input.value = keep;
+    try { input.setSelectionRange(keep.length, keep.length); } catch (errG) {}
+    clearImeOpenGuard();
+    applyInlineAndRefresh(inlineState.target, input.value, inlineState.originalText);
+    checkInlinePartialSelection(input);
+  }
+  if (inlineState.imeOpenGuard){
+    imeGuardTimer = setTimeout(function(){
+      imeGuardTimer = null;
+      if (inlineState && inlineState.input === input && !inlineState.imeOpenGuardComposing) clearImeOpenGuard();
+    }, 500);
   }
   input.addEventListener('compositionstart', function(){
     if (!inlineState || inlineState.input !== input) return;
     inlineState.composing = true;
-    if (target.kind === 'code'){
-      // 값을 영문으로 바꿔 조합이 새로 시작된 경우에는 진행 중인 추적을 그대로 잇는다
-      if (!inlineState.codeIme || !inlineState.codeIme.active) inlineState.codeIme = codeImeInit();
-    }
+    if (target.kind === 'code' && inlineState.imeOpenGuard) inlineState.imeOpenGuardComposing = true;
   });
-  input.addEventListener('compositionupdate', function(e){
+  input.addEventListener('compositionupdate', function(){
     if (!inlineState || inlineState.input !== input) return;
     inlineState.composing = true;
-    if (target.kind === 'code'){
-      codeImeFeed(e.data);
-      applyInlineAndRefresh(inlineState.target, input.value, inlineState.originalText);
-      checkInlinePartialSelection(input);
-    }
+    if (target.kind === 'code' && inlineState.imeOpenGuard) inlineState.imeOpenGuardComposing = true;
   });
-  input.addEventListener('compositionend', function(e){
+  input.addEventListener('compositionend', function(){
     if (!inlineState || inlineState.input !== input) return;
     inlineState.composing = false;
     if (target.kind === 'code'){
-      if (inlineState.codeIme) codeImeFeed(e.data);
-      inlineState.codeIme = null;
+      if (inlineState.imeOpenGuard){ restoreImeOpenGuardValue(); return; }
       convertCodeInlineNow();
       applyInlineAndRefresh(inlineState.target, input.value, inlineState.originalText);
       checkInlinePartialSelection(input);
@@ -4757,31 +4723,16 @@ function openInlineEdit(target, opts){
   });
   input.addEventListener('input', function(e){
     if (!inlineState || inlineState.input !== input) return;
-    var composing = (e && e.isComposing);
+    var composing = (e && e.isComposing) || inlineState.composing;
     if (target.kind === 'code'){
-      if (composing){
-        // 조합 중: 브라우저가 방금 넣은 한글을 즉시 영문으로 되돌리고 조합 내용은 추적해 둔다
-        inlineState.composing = true;
-        if (e && e.data != null) codeImeFeed(e.data); else codeImeApply();
-        applyInlineAndRefresh(inlineState.target, input.value, inlineState.originalText);
-        checkInlinePartialSelection(input);
+      if (inlineState.imeOpenGuard){
+        // 여는 키에서 남은 입력·조합은 버린다 (조합 중에는 값을 건드리지 않고, 조합이 끝나면 여는 값으로 되돌린다)
+        if (composing) inlineState.imeOpenGuardComposing = true;
+        else restoreImeOpenGuardValue();
         return;
       }
-      if (inlineState.codeIme && inlineState.codeIme.active){
-        // 값을 영문으로 바꾸며 조합이 취소될 때: commit된 조합 글자가 일반 input으로 다시 들어오면(이미 영문으로 반영됨) 중복 변환하지 않는다
-        var ime0 = inlineState.codeIme;
-        var dRaw = (e && e.data != null) ? String(e.data) : '';
-        if (dRaw && (dRaw === ime0.prevRaw || hangulToTwoSetKey(dRaw) === ime0.prevKeys)){
-          codeImeApply();
-          inlineState.codeIme = null;
-          inlineState.composing = false;
-          applyInlineAndRefresh(inlineState.target, input.value, inlineState.originalText);
-          checkInlinePartialSelection(input);
-          return;
-        }
-      }
-      inlineState.composing = false;
-      inlineState.codeIme = null;
+      // IME 조합 중에는 value를 자르거나 바꾸지 않는다 (조합이 깨지며 글자가 지워지던 버그 방지)
+      if (composing) return;
       convertCodeInlineNow();
       applyInlineAndRefresh(inlineState.target, input.value, inlineState.originalText);
       checkInlinePartialSelection(input);
@@ -4813,7 +4764,11 @@ function openInlineEdit(target, opts){
     }
     finishInlineEdit('commit');
   });
-  input.addEventListener('keydown', function(e){ handleInlineKeydown(e, input); });
+  input.addEventListener('keydown', function(e){
+    // 다음 키가 눌렸으면 여는 키의 입력은 끝난 것 — 잔여 조합 중이 아닐 때만 가드 해제
+    if (inlineState && inlineState.input === input && inlineState.imeOpenGuard && !inlineState.imeOpenGuardComposing) clearImeOpenGuard();
+    handleInlineKeydown(e, input);
+  });
   input.addEventListener('focus', function(){ if (inlineState && inlineState.input === input) inlineState.deferredBlur = false; });
   // 드래그/키보드로 글자 구간을 지정하면 그 자리에 색상 팝오버를 띄워 둔다 (송폼 이름 · 코드 텍스트)
   input.addEventListener('select', function(){ checkInlinePartialSelection(input); });
@@ -4841,45 +4796,16 @@ function openInlineEditForHit(hit, opts){
   if (!target) return false;
   return openInlineEdit(target, opts);
 }
-// 코드 인라인 입력창: 키를 누른 순간 물리 키(e.code)에서 읽은 영문 키를 선택 구간에 바로 끼워 넣는다.
-function insertCodeInlineChar(input, ch){
-  var st = inlineState; if (!st || st.input !== input) return;
-  var oldV = String(input.value == null ? '' : input.value);
-  var s = input.selectionStart == null ? oldV.length : input.selectionStart;
-  var en = input.selectionEnd == null ? s : input.selectionEnd;
-  var nv = convertCodeInlineValue(oldV.slice(0, s) + ch + oldV.slice(en));
-  var nc = convertCodeInlineValue(oldV.slice(0, s) + ch).length;
-  input.value = nv;
-  try { input.setSelectionRange(nc, nc); } catch (errI) {}
-  st.composing = false; st.codeIme = null;
-  applyInlineAndRefresh(st.target, input.value, st.originalText);
-  checkInlinePartialSelection(input);
-}
 function handleInlineKeydown(e, input){
+  if (e.isComposing || e.keyCode === 229) return;
   var st = inlineState; if (!st || st.input !== input) return;
   var target = st.target;
-  // ── 코드 입력: 한글 자판이어도 키를 누르는 그 순간 물리 키(e.code)를 두벌식 영문 키로 바로 치환 ──
-  //   한국어 IME는 keydown에서 key='Process'·keyCode=229가 오므로, preventDefault로 조합 자체를 막고 영문을 직접 넣는다.
-  var physChar = null;
-  if (target.kind === 'code' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing){
-    physChar = chordCharFromKeyEvent(e);
-    if (physChar != null && physChar !== ',' && physChar !== '\\' && physChar !== '|'){
-      e.preventDefault(); e.stopPropagation();
-      if (RE_CODE_CHAR_OK.test(physChar)) insertCodeInlineChar(input, physChar);
-      return;
-    }
-  }
-  if (e.isComposing || e.keyCode === 229){
-    // 조합 중(또는 조합을 시작하는 키): 구분자로 판별된 키만 이동 처리하고 나머지는 IME에 맡긴다
-    if (!(physChar === ',' || physChar === '\\' || physChar === '|')) return;
-  }
-  var key = (physChar != null) ? physChar : e.key;
-  if (key === 'Escape'){
+  if (e.key === 'Escape'){
     e.preventDefault(); e.stopPropagation();
     finishInlineEdit('cancel');
     return;
   }
-  if (key === 'Enter'){
+  if (e.key === 'Enter'){
     if (target.kind === 'code'){
       e.preventDefault(); e.stopPropagation();
       if (e.shiftKey){
@@ -4916,8 +4842,8 @@ function handleInlineKeydown(e, input){
     return;
   }
   // ↑/↓: 제목 · 카포 · 송폼 · 마디(코드) · 가사를 문서 수직 순서로 이동 (현재 입력은 저장 후 다음 입력창을 연다)
-  if (key === 'ArrowUp' || key === 'ArrowDown'){
-    var vdir = key === 'ArrowUp' ? -1 : 1;
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown'){
+    var vdir = e.key === 'ArrowUp' ? -1 : 1;
     if (target.kind === 'lyric'){
       var lv0 = lyricInlineTargetVert(target, vdir);
       if (!lv0) return;
@@ -4934,7 +4860,7 @@ function handleInlineKeydown(e, input){
     return;
   }
   if (target.kind === 'code' || target.kind === 'lyric'){
-    if (key === ',' || key === '\\' || key === '|'){
+    if (e.key === ',' || e.key === '\\' || e.key === '|'){
       e.preventDefault(); e.stopPropagation();
       if (target.kind === 'code'){
         var cc = { key:target.key }; finishInlineEdit('commit');
@@ -4948,7 +4874,7 @@ function handleInlineKeydown(e, input){
       }
       return;
     }
-    if (key === 'Tab'){
+    if (e.key === 'Tab'){
       e.preventDefault(); e.stopPropagation();
       var tdir = e.shiftKey ? -1 : 1;
       if (target.kind === 'code'){
@@ -4963,7 +4889,7 @@ function handleInlineKeydown(e, input){
       }
       return;
     }
-    if (key === 'ArrowLeft' && input.selectionStart === 0 && input.selectionEnd === 0){
+    if (e.key === 'ArrowLeft' && input.selectionStart === 0 && input.selectionEnd === 0){
       if (target.kind === 'code'){
         var cl = codeTargetByOffset(target.key, -1);
         if (!cl) return;
@@ -4979,7 +4905,7 @@ function handleInlineKeydown(e, input){
       }
       return;
     }
-    if (key === 'ArrowRight' && input.selectionStart === input.value.length && input.selectionEnd === input.value.length){
+    if (e.key === 'ArrowRight' && input.selectionStart === input.value.length && input.selectionEnd === input.value.length){
       if (target.kind === 'code'){
         // 줄의 마지막 마디에서 →: 악보 전체에서 다음 줄(다음 송폼 첫 줄 포함)이 있으면 새 줄 없이 그 줄 첫 마디로,
         // 악보 전체의 가장 아랫줄(마지막 송폼의 마지막 줄)일 때만 새 4마디 줄을 만들어 첫 마디로
@@ -5351,26 +5277,12 @@ function bindEvents(){
   });
 
   // 텍스트 에디터
+  // 텍스트 에디터: 한글 자판으로 친 코드는 IME 조합이 끝났을 때(compositionend)와 조합 중이 아닌 input에서
+  // 지금 들어 있는 값 자체를 두벌식 영문으로 치환한다. keydown에서 문자를 직접 넣지 않는다(중복 입력 방지).
   $('#songText').addEventListener('compositionstart', function(){ textComposing = true; });
   $('#songText').addEventListener('compositionend', function(){ textComposing = false; onTextChanged(); });
-  $('#songText').addEventListener('input', onTextChanged);
-  // 텍스트 에디터 코드 줄: 한국어 IME 조합을 기다리지 않고 누르는 그 순간 물리 키(e.code)를 영문으로 바꿔 넣는다.
-  // (제목·송폼·가사·메타 줄은 기본 동작 그대로 — 한글 IME 정상)
-  $('#songText').addEventListener('keydown', function(e){
-    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
-    var ta = e.target;
-    if (!textareaCodeLineAt(ta)) return;
-    var kc = chordCharFromKeyEvent(e);
-    if (kc == null) return;
-    if (kc === ',' || kc === '\\' || kc === '|') return;   // 마디 구분자·줄바꿈은 기본 동작 유지
-    e.preventDefault();
-    if (!RE_CODE_CHAR_OK.test(kc)) return;
-    var val = ta.value, s = ta.selectionStart, en = ta.selectionEnd;
-    var raw = val.slice(0, s) + kc + val.slice(en);
-    var nv = convertTextareaCodeLines(raw);
-    var nc = textareaConvertedCaret(raw, s + kc.length);
-    ta.value = nv;
-    try { ta.setSelectionRange(nc, nc); } catch (errT) {}
+  $('#songText').addEventListener('input', function(e){
+    if (e && e.isComposing) return;   // 조합 중에는 값을 건드리지 않는다 (조합이 깨지며 글자가 지워지던 버그 방지)
     onTextChanged();
   });
   $('#songText').addEventListener('keydown', handleEditorKeydown);
@@ -5865,17 +5777,21 @@ function bindEvents(){
           if (e.key === 'F2' || e.key === 'Enter'){
             e.preventDefault(); openInlineEditForHit(sh, { caret:'all' }); return;
           }
-          // 선택된 마디에서 바로 타이핑: 한글 자판이면 물리 키(e.code)를 영문으로 바꿔 인라인 편집을 연다
-          var typeCh = null;
+          // 선택된 마디에서 바로 타이핑: 여는 첫 글자만 1번 넣는다(편집창이 열린 뒤 변환은 input/compositionend의 값 치환 한 경로만).
+          // 한글 자판(e.key='Process')이면 물리 키(e.code)를 두벌식 영문으로 바꿔 첫 글자를 넣고,
+          // 같은 키의 IME 조각이 새 입력창에 한 번 더 들어오는 경우는 guardOpeningIme로 버린다.
+          var typeCh = null, typeFromIme = false;
           if (!e.ctrlKey && !e.metaKey && !e.altKey){
             if (e.key && e.key.length === 1 && e.key !== ' ') typeCh = e.key;
             else if (shCellKey){
               var pch = chordCharFromKeyEvent(e);
-              if (pch != null && pch !== ' ' && pch !== ',' && pch !== '\\' && pch !== '|' && RE_CODE_CHAR_OK.test(pch)) typeCh = convertCodeInlineValue(pch);
+              if (pch != null && pch !== ' ' && pch !== ',' && pch !== '\\' && pch !== '|' && RE_CODE_CHAR_OK.test(pch)){
+                typeCh = convertCodeInlineValue(pch); typeFromIme = true;
+              }
             }
           }
           if (typeCh){
-            e.preventDefault(); openInlineEditForHit(sh, { value:typeCh, caret:'end' }); return;
+            e.preventDefault(); openInlineEditForHit(sh, { value:typeCh, caret:'end', guardOpeningIme:typeFromIme }); return;
           }
         }
       }
