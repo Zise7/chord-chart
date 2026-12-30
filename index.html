@@ -296,6 +296,13 @@ body.sidebar-open .sb-backdrop{opacity:1;pointer-events:auto}
   .lm-beat{padding:7px 3px;font-size:12.5px}
   .hint{font-size:11px;line-height:1.6}
 }
+/* ===== 누르는 요소만 꾹 누르기 글자 드래그 방지 =====
+   버튼·탭·곡 목록 항목·색상 스와치·체크 토글 같은 '버튼 형식' 컨트롤에만 적용한다.
+   악보 종이·입력칸(input·textarea·select)·설명 문구·동기화 SQL은 그대로 선택·복사된다. */
+button,[role="button"],summary,.icon-btn,.mini-btn,.hist-btn,.size-link-btn,.sw,.ftab,.si-star,.si-main,.song-item,
+.card-h.collapsible,.chk,.cp-close,.cp-custom,.sync-btn,.view-page-nav button,.view-zoom button{
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+}
 @media print{
   /* 여백 0: 브라우저 기본 인쇄 머리글/바닥글(날짜·시간·제목·URL)이 들어갈 여백 자체를 없앤다.
      대신 .paper 안쪽 padding 10mm로 악보 가장자리 여백을 만들고, 각 장이 A4 안에 확실히 들어가게 한다. */
@@ -6481,7 +6488,7 @@ else init();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('./sw.js?v=1', { updateViaCache: 'none' }).catch(function () {});
+    navigator.serviceWorker.register('./sw.js?v=2', { updateViaCache: 'none' }).catch(function () {});
   });
 }
 })();
