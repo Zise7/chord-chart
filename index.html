@@ -737,6 +737,16 @@ var RE_LYRIC   = /^\s*(?:>\s?|가사\s*\d*\s*[:：]\s*|가사\s+|\d+\s*절\s*[:�
 var RE_BARSEP  = /[\\,|]/;
 var RE_PAGEBREAK = /^\s*(?:-{3,}|={3,}|\[page\])\s*$/i;
 
+// "| Am | Dm | G | C |" 처럼 줄 전체를 구분자로 감싼 표기인지 판별한다.
+// 앱의 4마디 슬롯 줄(" |  |  | ")은 첫 파이프 앞에 공백이 있다 — 감싸기 표기가 아니므로
+// 양 끝 빈 조각을 버리지 않는다 (버리면 4마디가 2마디로 줄고 코드가 앞 마디로 밀린다).
+function isWrappedBarLine(line, parts){
+  if (!parts || parts.length <= 2) return false;
+  if (parts[0].trim() !== '' || parts[parts.length - 1].trim() !== '') return false;
+  if (/^\s+\|/.test(String(line == null ? '' : line))) return false;   // 템플릿 슬롯 줄
+  return true;
+}
+
 function splitBars(line, keepTrailingEmpty){
   var s = String(line == null ? '' : line).replace(/^\s+/, '');
   if (!s.trim()) return [];
@@ -746,13 +756,11 @@ function splitBars(line, keepTrailingEmpty){
     return i === raw.length - 1 ? p.replace(/^[ \t]+/, '') : p.trim();
   });
   var hasContent = parts.some(function(p){ return p.trim() !== ''; });
-  if (hasContent && parts.length > 1){
-    var leadEmpty = parts[0].trim() === '';
-    var tailEmpty = parts[parts.length - 1].trim() === '' && !keepTrailingEmpty;
+  if (hasContent && parts.length > 1 && !keepTrailingEmpty){
     // "| Am | Dm | G | C |" 처럼 양 끝을 구분자로 감싼 표기 → 양 끝 빈조각 제거
     // (한쪽 끝만 빈 경우는 빈 마디로 유지: 예) 첫 마디를 비운 "| Em A7 | …" → 4칸 유지)
-    if (leadEmpty && tailEmpty && parts.length > 2){ parts.shift(); parts.pop(); }
     // 템플릿 "G |  |  | " 의 빈 마디 슬롯은 그대로 유지한다
+    if (isWrappedBarLine(line, parts)){ parts.shift(); parts.pop(); }
   }
   return parts.map(function(p){ return p.trim() === '' ? '' : p; });
 }
@@ -2476,11 +2484,7 @@ function setBarInLine(line, barIndex, newText){
   segs.push(line.slice(last));
   var idxs = segs.map(function(_, i){ return i; });
   var hasContent = segs.some(function(s){ return s.trim() !== ''; });
-  if (hasContent && segs.length > 1){
-    var leadEmpty = segs[0].trim() === '';
-    var tailEmpty = segs[segs.length - 1].trim() === '';
-    if (leadEmpty && tailEmpty && segs.length > 2){ idxs.shift(); idxs.pop(); }
-  }
+  if (hasContent && segs.length > 1 && isWrappedBarLine(line, segs)){ idxs.shift(); idxs.pop(); }
   if (barIndex < 0 || barIndex >= idxs.length) return line;
   var k = idxs[barIndex], raw = segs[k];
   var lead = (raw.match(/^[ \t]*/) || [''])[0];
@@ -2489,6 +2493,8 @@ function setBarInLine(line, barIndex, newText){
   newText = String(newText == null ? '' : newText);
   if (newText === ''){
     segs[k] = lead + trail;
+    // 첫 마디를 비워도 줄 앞 공백은 남긴다 — 공백이 사라지면 "|G|  | " 꼴이 되어 감싸기 표기와 구분되지 않는다
+    if (k === 0 && segs[k].trim() === '') segs[k] = ' ';
   } else {
     // 입력한 코드의 연속 공백·끝 공백(박자 의미)은 절대 건드리지 않는다.
     // 새 값이 이미 앞/뒤 공백을 포함하면 구분자 옆 여백을 중복으로 덧붙이지 않는다.
@@ -2672,11 +2678,7 @@ function deleteBarsFromLineText(line, bis){
   segs.push(body.slice(last));
   var idxs = segs.map(function(_, i){ return i; });
   var hasContent = segs.some(function(x){ return x.trim() !== ''; });
-  if (hasContent && segs.length > 1){
-    var leadEmpty = segs[0].trim() === '';
-    var tailEmpty = segs[segs.length - 1].trim() === '';
-    if (leadEmpty && tailEmpty && segs.length > 2){ idxs.shift(); idxs.pop(); }
-  }
+  if (hasContent && segs.length > 1 && isWrappedBarLine(s, segs)){ idxs.shift(); idxs.pop(); }
   var rm = [];
   (bis || []).forEach(function(bi){ if (bi >= 0 && bi < idxs.length) rm.push(idxs[bi]); });
   rm = rm.filter(function(v, i, a){ return a.indexOf(v) === i; }).sort(function(a, b){ return b - a; });
