@@ -6479,6 +6479,11 @@ window.ChordChart = {
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
 else init();
 
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('./sw.js?v=1', { updateViaCache: 'none' }).catch(function () {});
+  });
+}
 })();
 </script>
 </body>
