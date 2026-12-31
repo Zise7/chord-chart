@@ -805,7 +805,7 @@ function normalizeCodeText(text){
 }
 // 코드 인라인 입력창: 영문자·숫자·코드 기호만 허용 + 첫 글자 대문자
 function filterCodeInlineValue(v){
-  var s = String(v == null ? '' : v).replace(/[^A-Za-z0-9#\/()+\-°∆ø,| \\♯♭]/g, '');
+  var s = String(v == null ? '' : v).replace(/[^A-Za-z0-9#\/()+\-.°∆ø,| \\♯♭]/g, '');
   return normalizeCodeBarText(s);
 }
 /* ---------- 한글 두벌식 자판 → 영문 키 자동 변환 ----------
@@ -863,7 +863,7 @@ var CODE_PHYS_SHIFT = {
   Digit1:'!', Digit2:'@', Digit3:'#', Digit4:'$', Digit5:'%', Digit6:'^', Digit7:'&', Digit8:'*', Digit9:'(', Digit0:')',
   Minus:'_', Equal:'+', BracketLeft:'{', BracketRight:'}', Backslash:'|', Semicolon:':', Quote:'"', Backquote:'~', Comma:'<', Period:'>', Slash:'?'
 };
-var RE_CODE_CHAR_OK = /^[A-Za-z0-9#\/()+\-°∆ø,| \\♯♭]$/;
+var RE_CODE_CHAR_OK = /^[A-Za-z0-9#\/()+\-.°∆ø,| \\♯♭]$/;
 function chordCharFromKeyEvent(e){
   if (!e || e.ctrlKey || e.metaKey || e.altKey) return null;
   var code = e.code || '';
@@ -3176,7 +3176,7 @@ function convertTextareaCodeLine(line){
   if (cls.kind !== 'code') return line;
   if (!/[|\\,\/#]/.test(line)) return line;
   var conv = hangulToTwoSetKey(line);
-  return conv.replace(/[^A-Za-z0-9#\/()+\-°∆ø,| \\♯♭]/g, '');
+  return conv.replace(/[^A-Za-z0-9#\/()+\-.°∆ø,| \\♯♭]/g, '');
 }
 function convertTextareaCodeLines(raw){
   var lines = String(raw).split('\n');
@@ -3199,7 +3199,7 @@ function textareaConvertedCaret(raw, pos){
     if (i < lines.length - 1){ total += convertTextareaCodeLine(line).length; continue; }
     var fullLine = fullLines[i] != null ? fullLines[i] : line;
     if (convertTextareaCodeLine(fullLine) !== fullLine){
-      total += hangulToTwoSetKey(line).replace(/[^A-Za-z0-9#\/()+\-°∆ø,| \\♯♭]/g, '').length;
+      total += hangulToTwoSetKey(line).replace(/[^A-Za-z0-9#\/()+\-.°∆ø,| \\♯♭]/g, '').length;
     } else {
       total += line.length;
     }
@@ -6488,7 +6488,7 @@ else init();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('./sw.js?v=2', { updateViaCache: 'none' }).catch(function () {});
+    navigator.serviceWorker.register('./sw.js?v=3', { updateViaCache: 'none' }).catch(function () {});
   });
 }
 })();
