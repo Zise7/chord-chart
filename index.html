@@ -2113,7 +2113,40 @@ function loadState(){
   } catch (e) {}
   return defaultState();
 }
+/* 다른 탭이 저장한 최신 보관함과 id·updatedAt 기준으로 병합한다 — 다른 탭이 추가한 곡·폴더를 덮어 유실하지 않게 */
+function syncDocFromState(st){
+  return normalizeSyncDoc({
+    songs: (st && st.songs) || [], folders: (st && st.folders) || [], tombstones: syncTomb
+  });
+}
+function adoptMergedLibrary(merged){
+  state.songs = (merged.songs || []).map(normalizeSong);
+  if (!state.songs.length) state.songs.push(makeSong(uid(), 'table', '# 새 노래\n[Intro]\n' + BAR_TEMPLATE + '\n'));
+  state.folders = (merged.folders || []).map(normalizeSyncFolder).filter(Boolean);
+  var fids = {}; state.folders.forEach(function(f){ fids[f.id] = true; });
+  state.songs.forEach(function(s){ if (s.folderId && !fids[s.folderId]) s.folderId = ''; });
+  if (!state.songs.some(function(s){ return s.id === state.currentId; })) state.currentId = state.songs[0].id;
+  syncTomb = { songs: normalizeTombMap(merged.tombstones && merged.tombstones.songs), folders: normalizeTombMap(merged.tombstones && merged.tombstones.folders) };
+  saveSyncTomb();
+}
+function mergeDiskLibraryIntoState(){
+  var raw = null;
+  try { raw = localStorage.getItem(LS_KEY); } catch (e) { raw = null; }
+  if (!raw) return false;
+  var disk = null;
+  try { disk = JSON.parse(raw); } catch (e) { disk = null; }
+  if (!disk || !Array.isArray(disk.songs) || !disk.songs.length) return false;
+  var localDoc = buildLocalSyncDoc();
+  var diskDoc = syncDocFromState(disk);
+  if (!diskDoc) return false;
+  if (syncCoreStr(localDoc) === syncCoreStr(diskDoc)) return false;
+  var merged = mergeSyncDocs(localDoc, diskDoc);
+  if (syncCoreStr(merged) === syncCoreStr(localDoc)) return false;
+  adoptMergedLibrary(merged);
+  return true;
+}
 function saveNow(){
+  try { mergeDiskLibraryIntoState(); } catch (e) {}
   try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
   var el = $('#saveState');
   if (el) el.textContent = '저장됨';
@@ -5924,6 +5957,12 @@ function bindEvents(){
   });
   window.addEventListener('resize', function(){ if (viewMode) layoutViewMode(); });
   window.addEventListener('beforeunload', function(){ try { saveNow(); } catch (e) {} });
+  /* 다중 탭 — 다른 탭이 보관함을 저장하면(storage) 이 탭도 id·updatedAt 기준으로 병합해 따라간다.
+     입력칸에 포커스가 있으면 화면은 다시 그리지 않고 메모리 목록만 맞춘다(포커스·커서 보호). */
+  window.addEventListener('storage', function(e){
+    if (!e || e.key !== LS_KEY || !e.newValue) return;
+    applyExternalLibrary(e.newValue);
+  });
   // 코드 인라인 편집 오버레이: 커서 이동·선택 변경(방향키·드래그 등)마다 변환 영문과 캐럿 위치를 다시 그린다
   document.addEventListener('selectionchange', function(){
     if (inlineState && inlineState.overlay && document.activeElement === inlineState.input) renderInlineOverlay();
@@ -6200,6 +6239,24 @@ function applySyncDocToState(merged){
     sel = null; selectedCells = []; multiAnchor = null; closePop(); resetLyricSelectionState();
     updateSizeUi(); syncEditor(); renderSongList(); renderPreview(); saveNow();
   } finally { syncApplying = false; }
+}
+
+function applyExternalLibrary(rawStr){
+  var disk = null;
+  try { disk = JSON.parse(rawStr || 'null'); } catch (e) { return; }
+  if (!disk || !Array.isArray(disk.songs) || !disk.songs.length) return;
+  var localDoc = buildLocalSyncDoc();
+  var incoming = syncDocFromState(disk);
+  if (!incoming) return;
+  if (syncCoreStr(localDoc) === syncCoreStr(incoming)) return;
+  var merged = mergeSyncDocs(localDoc, incoming);
+  if (syncCoreStr(merged) === syncCoreStr(localDoc)) return;
+  var ae = document.activeElement;
+  if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName || '')){
+    adoptMergedLibrary(merged);
+    return;
+  }
+  applySyncDocToState(merged);
 }
 
 function scheduleCloudPush(){
@@ -6488,7 +6545,7 @@ else init();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('./sw.js?v=3', { updateViaCache: 'none' }).catch(function () {});
+    navigator.serviceWorker.register('./sw.js?v=4', { updateViaCache: 'none' }).catch(function () {});
   });
 }
 })();
