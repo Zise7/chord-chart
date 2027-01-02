@@ -2114,10 +2114,31 @@ function loadState(){
   return defaultState();
 }
 /* 다른 탭이 저장한 최신 보관함과 id·updatedAt 기준으로 병합한다 — 다른 탭이 추가한 곡·폴더를 덮어 유실하지 않게 */
-function syncDocFromState(st){
+function syncDocFromState(st, tombOverride){
   return normalizeSyncDoc({
-    songs: (st && st.songs) || [], folders: (st && st.folders) || [], tombstones: syncTomb
+    songs: (st && st.songs) || [], folders: (st && st.folders) || [],
+    tombstones: tombOverride || syncTomb
   });
+}
+/* 디스크에 저장된 최신 tombstone 키를 읽는다 — 다른 탭이 곡을 삭제한 직후 이 탭의 메모리 syncTomb보다 먼저 최신일 수 있다 */
+function readDiskTomb(){
+  try {
+    var rt = localStorage.getItem(SYNC_TOMB_KEY);
+    if (rt){
+      var t = JSON.parse(rt);
+      if (t && typeof t === 'object'){
+        return { songs: normalizeTombMap(t.songs), folders: normalizeTombMap(t.folders) };
+      }
+    }
+  } catch (e) {}
+  return { songs: {}, folders: {} };
+}
+/* 메모리 tombstone과 디스크 tombstone을 id별 최신 시각으로 합친다 */
+function mergeTombWithMemory(diskTomb){
+  return {
+    songs: mergeTombMaps(syncTomb && syncTomb.songs, diskTomb && diskTomb.songs),
+    folders: mergeTombMaps(syncTomb && syncTomb.folders, diskTomb && diskTomb.folders)
+  };
 }
 function adoptMergedLibrary(merged){
   state.songs = (merged.songs || []).map(normalizeSong);
@@ -2137,7 +2158,8 @@ function mergeDiskLibraryIntoState(){
   try { disk = JSON.parse(raw); } catch (e) { disk = null; }
   if (!disk || !Array.isArray(disk.songs) || !disk.songs.length) return false;
   var localDoc = buildLocalSyncDoc();
-  var diskDoc = syncDocFromState(disk);
+  /* 디스크의 최신 tombstone을 반영해 diskDoc을 만든다 — 메모리 syncTomb만 쓰면 다른 탭이 삭제한 곡이 되살아난다 */
+  var diskDoc = syncDocFromState(disk, mergeTombWithMemory(readDiskTomb()));
   if (!diskDoc) return false;
   if (syncCoreStr(localDoc) === syncCoreStr(diskDoc)) return false;
   var merged = mergeSyncDocs(localDoc, diskDoc);
@@ -2242,9 +2264,11 @@ function undo(){
   var song = cur(); if (!song) return false;
   var h = histOf(song);
   if (h.idx <= 0 && h.typingBefore != null){
-    // 이전 작업 없이 타이핑만 했으면 타이핑 시작 전 상태로
-    var tb = h.typingBefore; h.typingBefore = null; h.lastKey = ''; h.lastAt = 0;
-    h.stack[h.idx] = tb;
+    // 이전 작업 없이 타이핑만 했으면 타이핑 시작 전 상태로 — 타이핑 결과 스냅샷은 Redo가 되돌아올 수 있게 남긴다
+    var tb = h.typingBefore; var typedSnap = h.stack[h.idx];
+    h.typingBefore = null; h.lastKey = ''; h.lastAt = 0;
+    if (typedSnap && typedSnap !== tb){ h.stack = [tb, typedSnap]; h.idx = 0; }
+    else { h.stack[h.idx] = tb; }
     applyHistorySnapshot(song, tb);
     updateHistoryUi();
     toast('되돌렸어요');
@@ -5960,8 +5984,16 @@ function bindEvents(){
   /* 다중 탭 — 다른 탭이 보관함을 저장하면(storage) 이 탭도 id·updatedAt 기준으로 병합해 따라간다.
      입력칸에 포커스가 있으면 화면은 다시 그리지 않고 메모리 목록만 맞춘다(포커스·커서 보호). */
   window.addEventListener('storage', function(e){
-    if (!e || e.key !== LS_KEY || !e.newValue) return;
-    applyExternalLibrary(e.newValue);
+    if (!e) return;
+    if (e.key === LS_KEY && e.newValue){
+      applyExternalLibrary(e.newValue);
+    } else if (e.key === SYNC_TOMB_KEY){
+      /* 다른 탭이 삭제 표시(tombstone)를 바꾸면 디스크 보관함과 다시 병합해 삭제를 이 탭에도 전파 */
+      var raw = null;
+      try { raw = localStorage.getItem(LS_KEY); } catch (err) { raw = null; }
+      if (raw) applyExternalLibrary(raw);
+      else { syncTomb = mergeTombWithMemory(readDiskTomb()); saveSyncTomb(); }
+    }
   });
   // 코드 인라인 편집 오버레이: 커서 이동·선택 변경(방향키·드래그 등)마다 변환 영문과 캐럿 위치를 다시 그린다
   document.addEventListener('selectionchange', function(){
@@ -6246,7 +6278,7 @@ function applyExternalLibrary(rawStr){
   try { disk = JSON.parse(rawStr || 'null'); } catch (e) { return; }
   if (!disk || !Array.isArray(disk.songs) || !disk.songs.length) return;
   var localDoc = buildLocalSyncDoc();
-  var incoming = syncDocFromState(disk);
+  var incoming = syncDocFromState(disk, mergeTombWithMemory(readDiskTomb()));
   if (!incoming) return;
   if (syncCoreStr(localDoc) === syncCoreStr(incoming)) return;
   var merged = mergeSyncDocs(localDoc, incoming);
@@ -6545,7 +6577,7 @@ else init();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('./sw.js?v=4', { updateViaCache: 'none' }).catch(function () {});
+    navigator.serviceWorker.register('./sw.js?v=5', { updateViaCache: 'none' }).catch(function () {});
   });
 }
 })();
